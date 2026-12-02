@@ -7,12 +7,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Portfolio de Pablo Menéndez-Morán, diseñador de videojuegos especializado en narrativa y sistemas."
+      content="Portfolio de Pablo Menéndez-Morán, diseñador de videojuegos junior especializado en narrativa y sistemas. Casos de estudio, proceso y CV."
     />
-    <title>Pablo · Game Design / Dev</title>
+    <title>Pablo Menéndez-Morán · Narrative &amp; Systems Designer</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Pablo Menéndez-Morán · Narrative &amp; Systems Designer" />
+    <meta property="og:description" content="Portfolio de diseño de videojuegos: narrativa, sistemas y prototipos jugables." />
+    <meta name="theme-color" content="#111820" />
 
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=71" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Press+Start+2P&family=VT323&family=Cinzel:wght@400;600&display=swap" />
+    <link rel="stylesheet" href="styles.css?v=112" />
+    <!-- Capa de unidad: SIEMPRE la última hoja de estilos. -->
     <noscript>
       <style>
         .cs-reveal {
@@ -39,7 +47,7 @@
             />
           </span>
 
-          <span><b>Pablo</b><small>GAME DESIGN / DEV</small></span>
+          <span><b>Pablo</b><small>NARRATIVE &amp; SYSTEMS DESIGN · AI ENGINEER</small></span>
         </a>
 
         <button
@@ -52,9 +60,15 @@
           ☰
         </button>
 
-        <div class="language-switcher" role="group" aria-label="Cambiar idioma">
-          <button type="button" class="is-active" data-language="es">ES</button
-          ><span>/</span><button type="button" data-language="en">EN</button>
+        <div class="language-switcher lang-dropdown" role="group" aria-label="Cambiar idioma">
+          <button type="button" class="lang-current" aria-expanded="false" aria-controls="lang-menu" aria-label="Idioma: Español">
+            <span class="lang-flag lang-flag--es" aria-hidden="true"></span>
+            <span class="lang-caret" aria-hidden="true">▾</span>
+          </button>
+          <ul class="lang-menu" id="lang-menu" hidden>
+            <li><button type="button" class="is-active" data-language="es" aria-pressed="true"><span class="lang-flag lang-flag--es" aria-hidden="true"></span><span>Español</span></button></li>
+            <li><button type="button" data-language="en" aria-pressed="false"><span class="lang-flag lang-flag--en" aria-hidden="true"></span><span>English</span></button></li>
+          </ul>
         </div>
 
         <nav
@@ -62,8 +76,9 @@
           id="primary-navigation"
           aria-label="Navegación principal"
         >
-          <a href="#about">Sobre mí</a>
           <a href="#projects">Proyectos</a>
+          <a href="#about">Sobre mí</a>
+          <a href="#process" class="fx-nav-process" data-es="Proceso" data-en="Process">Proceso</a>
           <a href="#skills">Habilidades</a>
           <a href="#documents">Investigación</a>
           <a href="#awards">Reconocimientos</a>
@@ -110,9 +125,17 @@
               sistemas. Convierto ideas en prototipos y las refino mediante
               pruebas y feedback.
             </p>
-            <a class="button button-primary" href="#projects"
-              >Ver caso destacado →</a
-            >
+            <div class="hero-actions">
+              <a class="button fx-hero-cv" href="#projects"
+                >Ver proyectos →</a
+              >
+              <a class="button fx-hero-cv" href="CV-Pablo-Menendez-Moran-Alba.pdf" target="_blank" rel="noopener noreferrer">
+                <span data-es="Descargar CV" data-en="Download CV">Descargar CV</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4" />
+                </svg>
+              </a>
+            </div>
             <span class="hero-scroll-cue" aria-hidden="true"
               >Explora el proceso ↓</span
             >
@@ -125,9 +148,25 @@
 
         </section>
 
-        <!-- PERFIL: selector de personaje, afinidades y contadores integrados. -->
+        <!-- PROYECTOS: tarjetas enlazadas a fichas individuales. -->
+        <section class="section projects-section" id="projects">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Proyectos</p>
+              <h2>Ideas hechas<br /><em>jugables.</em></h2>
+            </div>
+            <p class="section-intro">
+              Estos casos muestran cómo convierto ideas en experiencias
+              jugables: el contexto, las decisiones de diseño y mi aportación
+              en cada proyecto.
+            </p>
+          </div>
+          <div class="crt-shelf" id="projects-list"></div>
+        </section>
+
+        <!-- PERFIL · VERSUS SELECT: titular, pruebas, bio, enfoque + atributos y llamada a la acción. -->
         <section
-          class="section character-select"
+          class="section character-select vs-select"
           id="about"
           aria-labelledby="about-title"
           data-focus="narrative"
@@ -140,20 +179,31 @@
             <span class="cs-grain"></span>
           </div>
           <div class="cs-shell">
-            <div class="cs-topline">
-              <span class="cs-topline-tag"><i aria-hidden="true"></i>Character select</span>
-              <span class="cs-topline-rule" aria-hidden="true"></span>
+
+            <!-- 1. Frase principal + disponibilidad -->
+            <div class="vs-hero cs-reveal">
+              <div class="vs-hero-copy">
+                <p class="eyebrow">Sobre mí</p>
+                <h2 class="vs-headline" id="about-title" data-vs="headline">
+                  Diseño juegos donde la <em>historia</em> y las <em>reglas</em> se explican entre sí.
+                </h2>
+                <p class="cs-status">
+                  <i aria-hidden="true"></i>
+                  <span class="about-status-copy">Disponible para proyectos</span>
+                </p>
+              </div>
             </div>
+
+            <!-- 2. Pruebas arriba: proyectos, reconocimientos e idiomas -->
+            <div class="cs-hud vs-proof cs-reveal">
+              <div class="cs-stats" id="about-stats"></div>
+            </div>
+
             <div class="cs-stage">
               <div class="cs-portrait-col cs-reveal">
-                <figure class="cs-portrait is-missing" id="cs-portrait">
-                  <!-- Añade el src de tu retrato aquí cuando quieras incorporarlo. -->
-                  <img
-                    class="cs-portrait-img"
-                    alt="Retrato de Pablo Menéndez-Morán"
-                    width="640"
-                    height="800"
-                  />
+                <figure class="cs-portrait" id="cs-portrait">
+                  <!-- Personaje animado en pixel art (idle, golpes y derrota). Ver "RETRATO ANIMADO" al final de script.js -->
+                  <canvas class="cs-sprite" role="img" aria-label="Retrato animado en pixel art de Pablo. Haz clic para golpearlo." width="288" height="512"></canvas>
                   <span class="cs-portrait-fallback" aria-hidden="true">
                     <svg viewBox="0 0 120 140" focusable="false">
                       <circle cx="60" cy="46" r="23"></circle>
@@ -162,6 +212,8 @@
                     <b>PMM</b>
                     <small>Portrait / offline</small>
                   </span>
+                  <!-- Foto real (segunda "skin" del retrato). Se muestra con el botón de abajo. Ver "RETRATO · FOTO REAL" al final de script.js -->
+                  <img class="cs-photo" alt="Foto de Pablo" hidden decoding="async" draggable="false" />
                   <span class="cs-portrait-tint" aria-hidden="true"></span>
                   <span class="cs-portrait-scanlines" aria-hidden="true"></span>
                   <span class="cs-portrait-scan" aria-hidden="true"></span>
@@ -169,62 +221,97 @@
                   <span class="cs-corner cs-corner--tr" aria-hidden="true"></span>
                   <span class="cs-corner cs-corner--bl" aria-hidden="true"></span>
                   <span class="cs-corner cs-corner--br" aria-hidden="true"></span>
-                  <span class="cs-portrait-tag cs-portrait-tag--top" aria-hidden="true"><i></i>Live portrait</span>
+                  <span class="sf-hud" aria-hidden="true">
+                    <span class="sf-hud-left">
+                      <span class="sf-hud-bar"><i class="sf-hud-lag"></i><i class="sf-hud-fill"></i></span>
+                      <span class="sf-hud-name">PABLO</span>
+                    </span>
+                    <b class="sf-hud-timer">99</b>
+                  </span>
+                  <span class="cs-portrait-tag cs-portrait-tag--top" aria-hidden="true"><i></i>P1 · Live</span>
+                  <!-- Selector de personaje: alterna pixel art / foto real. Oculto hasta encontrar la foto. -->
+                  <button type="button" class="cs-photo-toggle" aria-pressed="false" hidden>
+                    <span class="cs-photo-toggle-ico" aria-hidden="true"></span>
+                    <span class="cs-photo-toggle-text">Foto real</span>
+                  </button>
+
+                  <!-- Pantalla VERSUS: aparece al cambiar de enfoque -->
+                  <span class="vs-flash" aria-hidden="true">
+                    <span class="vs-flash-inner">
+                      <span class="vs-flash-side vs-flash-side--l"><small class="vs-flash-p1">P1 · Pablo</small><b class="vs-flash-name"></b></span>
+                    </span>
+                  </span>
+
                   <figcaption class="cs-id">
                     <p class="cs-id-kicker">Player profile</p>
-                    <h2 class="cs-name" id="about-title">Pablo <br />Menéndez-Morán</h2>
+                    <h3 class="cs-name">Pablo <br />Menéndez-Morán</h3>
                     <p class="cs-role about-character-role-copy">Diseñador de videojuegos · narrativa y sistemas</p>
-                    <p class="cs-status">
-                      <i aria-hidden="true"></i>
-                      <span class="about-status-copy">Disponible para proyectos</span>
-                    </p>
                   </figcaption>
                 </figure>
               </div>
+
               <div class="cs-dossier cs-reveal">
-                <div class="cs-intro">
-                  <p class="eyebrow">Sobre mí</p>
-                  <p class="cs-quote">Diseñar es <em>hacer preguntas.</em></p>
-                </div>
-                <div class="cs-bio">
-                  <p class="about-bio-copy">
-                    Me muevo entre el diseño, el arte y el código porque muchas veces una buena idea no se entiende hasta que se puede tocar. Ahí es donde más disfruto: convirtiendo preguntas en prototipos.
-                  </p>
-                  <p class="about-bio-copy">
-                    Mi forma de trabajar es empezar por una pregunta, construir algo pequeño, probarlo con alguien y ajustar según el feedback. Me gusta colaborar con equipos que quieran hacer juegos con una voz propia.
-                  </p>
-                </div>
-                <div class="cs-focus">
-                  <div class="cs-focus-head">
-                    <span class="cs-label">Elige tu enfoque</span>
+                <!-- 3. Bio resumida -->
+                <p class="vs-bio" data-vs="bio"></p>
+
+                <!-- 4. Enfoque y atributos juntos -->
+                <div class="vs-panel">
+                  <div class="cs-focus">
+                    <div class="cs-focus-head">
+                      <span class="cs-label">Elige tu enfoque</span>
+                      <span class="cs-focus-keys" aria-hidden="true"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span>
+                    </div>
+                    <div class="vs-roster">
+                      <div class="cs-focus-list" id="about-focus" role="radiogroup" aria-label="Enfoque de diseño"></div>
+                      <span class="vs-cursor" aria-hidden="true"></span>
+                    </div>
+                    <p class="cs-focus-desc" id="about-focus-desc" aria-live="polite"></p>
                   </div>
-                  <div class="cs-focus-list" id="about-focus" role="radiogroup" aria-label="Enfoque de diseño"></div>
-                  <p class="cs-focus-desc" id="about-focus-desc" aria-live="polite"></p>
-                </div>
-                <div class="cs-block">
-                  <div class="cs-block-head">
-                    <span class="cs-label about-attributes-label">Afinidad</span>
-                    <span class="cs-block-meta">/ 10</span>
+                  <div class="cs-block vs-attrs">
+                    <div class="cs-block-head">
+                      <span class="cs-label about-attributes-label">Afinidad</span>
+                      <span class="cs-block-meta">/ 10</span>
+                    </div>
+                    <div class="cs-attr-grid" id="about-attributes" role="group" aria-label="Atributos principales"></div>
                   </div>
-                  <div class="cs-attr-grid" id="about-attributes" role="group" aria-label="Atributos principales"></div>
                 </div>
-                <div class="cs-block cs-block--passives">
-                  <div class="cs-block-head">
-                    <span class="cs-label about-passives-label">Habilidades pasivas</span>
-                    <span class="cs-block-meta">Always active</span>
+
+                <!-- 5. Pasivas compactas + botón de acción -->
+                <div class="vs-foot">
+                  <div class="cs-block cs-block--passives">
+                    <div class="cs-block-head">
+                      <span class="cs-label about-passives-label">Habilidades pasivas</span>
+                      <span class="cs-block-meta">Always active</span>
+                    </div>
+                    <div class="cs-passives" id="about-passives"></div>
                   </div>
-                  <div class="cs-passives" id="about-passives"></div>
                 </div>
               </div>
-            </div>
-            <div class="cs-hud cs-reveal">
-              <div class="cs-stats" id="about-stats"></div>
             </div>
           </div>
         </section>
 
         <!-- PROCESO: ventanas con animaciones simples de cada parte del proceso. -->
         <section class="section process-section" id="process" aria-labelledby="process-title">
+        <svg class="pt-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+          <defs>
+            <pattern id="pt-cube" width="1" height="1" patternContentUnits="objectBoundingBox">
+              <rect width="1" height="1" fill="#aeb4ba"/>
+              <rect x=".1" y=".1" width=".8" height=".8" fill="#9ba2a9" stroke="#5d656c" stroke-width=".05"/>
+              <path d="M0 0L.1 .1M1 0L.9 .1M0 1L.1 .9M1 1L.9 .9" stroke="#5d656c" stroke-width=".05"/>
+              <path d="M.5 .76C.22 .58 .24 .3 .4 .3 .46 .3 .5 .35 .5 .4 .5 .35 .54 .3 .6 .3 .76 .3 .78 .58 .5 .76Z" fill="#ff4f9a"/>
+            </pattern>
+            <pattern id="pt-turret" width="1" height="1" patternContentUnits="objectBoundingBox">
+              <path d="M.5 .98L.32 .62M.5 .98L.68 .62M.5 .98V.62" stroke="#4b535a" stroke-width=".07" fill="none" stroke-linecap="round"/>
+              <rect x=".06" y=".34" width=".14" height=".26" rx=".03" fill="#dfe3e6" stroke="#8b949b" stroke-width=".03"/>
+              <rect x=".8" y=".34" width=".14" height=".26" rx=".03" fill="#dfe3e6" stroke="#8b949b" stroke-width=".03"/>
+              <ellipse cx=".5" cy=".42" rx=".26" ry=".4" fill="#f4f6f7" stroke="#aab2b8" stroke-width=".04"/>
+              <circle cx=".5" cy=".34" r=".12" fill="#2a0a08"/>
+              <circle cx=".5" cy=".34" r=".085" fill="#ff2a1a"/>
+              <circle cx=".47" cy=".31" r=".025" fill="#fff" opacity=".85"/>
+            </pattern>
+          </defs>
+        </svg>
           <div class="section-heading">
             <div>
               <p class="eyebrow" data-t="eyebrow">Proceso</p>
@@ -252,7 +339,7 @@
               <header class="ed-win-bar"><span class="ed-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ed-win-title" data-t="w2"></span><em data-t="w2tag"></em></header>
               <div class="ed-win-body">
                 <svg viewBox="0 0 300 150" role="img" data-alt="w2" aria-label="">
-                  <g fill="#b9b8b3"><rect class="p-block" x="20" y="108" width="90" height="22"/><rect class="p-block" style="animation-delay:.3s" x="140" y="108" width="50" height="22"/><rect class="p-block" style="animation-delay:.6s" x="220" y="108" width="60" height="22"/></g>
+                  <g class="p-floor"><rect class="p-block" x="20" y="108" width="90" height="22"/><rect class="p-block" style="animation-delay:.3s" x="140" y="108" width="50" height="22"/><rect class="p-block" style="animation-delay:.6s" x="220" y="108" width="60" height="22"/></g>
                   <g class="p-run"><g class="p-hop"><rect x="32" y="92" width="16" height="16" fill="#ff6b4a"/></g></g>
                 </svg>
                 <p class="ed-note" data-t="w2d"></p>
@@ -262,7 +349,7 @@
               <header class="ed-win-bar"><span class="ed-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ed-win-title" data-t="w3"></span><em data-t="w3tag"></em></header>
               <div class="ed-win-body">
                 <svg viewBox="0 0 300 150" role="img" data-alt="w3" aria-label="">
-                  <rect x="20" y="108" width="260" height="22" fill="#b9b8b3"/>
+                  <rect class="p-floor" x="20" y="108" width="260" height="22" fill="#f7f8f4" stroke="#111820" stroke-width="1"/>
                   <rect x="190" y="84" width="22" height="24" fill="#ff6b4a"/>
                   <rect class="t-run" x="26" y="92" width="16" height="16" fill="#b8d96b"/>
                   <g class="t-warn"><circle cx="201" cy="66" r="11" fill="#ff6b4a"/><text x="201" y="71" text-anchor="middle" font-size="14" font-weight="700" fill="#111820" font-family="Space Grotesk, sans-serif">!</text></g>
@@ -279,7 +366,7 @@
                 <svg viewBox="0 0 300 150" role="img" data-alt="w4" aria-label="">
                   <rect x="40" y="36" width="220" height="6" rx="3" fill="#33414d"/>
                   <circle class="a-knob" cx="60" cy="39" r="10" fill="#ff6b4a"/>
-                  <g fill="#b9b8b3"><rect x="20" y="104" width="110" height="22"/><rect class="a-right" x="170" y="104" width="110" height="22"/></g>
+                  <g class="p-floor"><rect x="20" y="104" width="110" height="22"/><rect class="a-right" x="170" y="104" width="110" height="22"/></g>
                   <rect x="40" y="88" width="16" height="16" fill="#b8d96b"/>
                 </svg>
                 <p class="ed-note" data-t="w4d"></p>
@@ -290,10 +377,10 @@
               <div class="ed-win-body">
                 <svg viewBox="0 0 380 230" role="img" data-alt="w5" aria-label="">
                   <g fill="#111820" stroke="#b9b8b3" stroke-width="1.5"><rect x="10" y="20" width="80" height="60"/><rect x="130" y="20" width="90" height="50"/><rect x="265" y="30" width="105" height="75"/><rect x="60" y="115" width="110" height="65"/><rect x="215" y="135" width="70" height="45"/></g>
-                  <path class="draw" pathLength="1" d="M50 50 L175 45 L115 147 L250 157 L300 70" fill="none" stroke="#ff6b4a" stroke-width="2"/>
-                  <circle class="l-pt" cx="50" cy="50" r="7" fill="#b8d96b"/><circle class="l-pt" style="animation-delay:.6s" cx="175" cy="45" r="7" fill="#ff6b4a"/><circle class="l-pt" style="animation-delay:1.2s" cx="115" cy="147" r="7" fill="#f7f3ec"/><rect class="l-pt" style="animation-delay:1.8s" x="293" y="63" width="14" height="14" fill="#ff6b4a"/>
+                  <path class="draw" pathLength="1" d="M50 50 L175 45 L115 147 L250 157 L282 70" fill="none" stroke="#ff6b4a" stroke-width="2"/>
+                  <circle class="l-pt" cx="50" cy="50" r="7" fill="#b8d96b"/><circle class="l-pt" style="animation-delay:.6s" cx="175" cy="45" r="7" fill="#ff6b4a"/><circle class="l-pt" style="animation-delay:1.2s" cx="115" cy="147" r="7" fill="#f7f3ec"/><rect class="l-pt pt-turret" style="animation-delay:1.8s" x="293" y="63" width="16" height="16" fill="#ff6b4a"/>
                   <g fill="#f7f3ec" font-size="10" font-family="IBM Plex Mono, monospace"><text x="22" y="95" data-t="start"></text><text x="150" y="88" data-t="check"></text><text x="75" y="173" data-t="key"></text><text x="285" y="122" data-t="boss"></text></g>
-                  <defs><linearGradient id="ed-diff-grad" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="370" y2="0"><stop offset="0" stop-color="#b8d96b"/><stop offset=".62" stop-color="#b8d96b"/><stop offset=".86" stop-color="#ff6b4a"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient></defs><g class="l-player"><circle r="5" fill="#b8d96b" stroke="#111820" stroke-width="1.5"/></g><polyline class="draw" pathLength="1" points="10,218 50,212 100,200 150,214 210,196 260,208 320,188 370,192" fill="none" stroke="url(#ed-diff-grad)" stroke-width="2"/>
+                  <defs><linearGradient id="ed-diff-grad" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="370" y2="0"><stop offset="0" stop-color="#b8d96b"/><stop offset=".62" stop-color="#b8d96b"/><stop offset=".86" stop-color="#f70303"/><stop offset="1" stop-color="#f70303"/></linearGradient></defs><g class="l-player"><circle r="5" fill="#b8d96b" stroke="#111820" stroke-width="1.5"/></g><polyline class="draw" pathLength="1" points="10,218 50,212 100,200 150,214 210,196 260,208 320,188 370,192" fill="none" stroke="url(#ed-diff-grad)" stroke-width="2"/>
                 </svg>
                 <p class="ed-note" data-t="w5d"></p>
               </div>
@@ -318,28 +405,12 @@
           </div>
         </section>
 
-        <!-- PROYECTOS: tarjetas enlazadas a fichas individuales. -->
-        <section class="section projects-section" id="projects">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">Proyectos</p>
-              <h2>Ideas hechas<br /><em>jugables.</em></h2>
-            </div>
-            <p class="section-intro">
-              Estos casos muestran cómo convierto ideas en experiencias
-              jugables: el contexto, las decisiones de diseño y mi aportación
-              en cada proyecto.
-            </p>
-          </div>
-          <div class="projects-list" id="projects-list"></div>
-        </section>
-
         <!-- HABILIDADES: el contenido de tarjetas se genera desde script.js. -->
-        <section class="section skills-section" id="skills">
+        <section class="section skills-section" id="skills" aria-labelledby="skills-title">
           <div class="section-heading">
             <div>
               <p class="eyebrow">Habilidades</p>
-              <h2>Lo que sé<br /><em>hacer.</em></h2>
+              <h2 id="skills-title">Lo que sé<br /><em>hacer.</em></h2>
             </div>
             <p class="section-intro">
               No separo estas áreas en compartimentos estancos. Diseño es mi
@@ -363,100 +434,79 @@
             </div>
             <div class="section-intro">
               <p>
-                Un único nivel conectado: cada sala reúne documentos,
-                experimentos y pruebas de diseño en un mismo recorrido.
+                Un archivo de casos: cada expediente reúne documentos,
+                experimentos y pruebas de diseño con su ficha de datos.
               </p>
               <div
                 class="documents-stats"
-                aria-label="Resumen del mapa"
+                aria-label="Resumen del archivo"
               >
-                <span><b id="documents-count">00</b><small>salas</small></span>
-                <span><b>01</b><small>nivel</small></span>
+                <span><b id="documents-count">00</b><small>expedientes</small></span>
+                <span><b>01</b><small>archivo</small></span>
                 <span><b>ES / EN</b><small>idiomas</small></span>
               </div>
               <p class="documents-definition">
-                <strong>Recorrido:</strong> explora el nivel de sala en sala.
-                Cada puerta abre su ficha con más detalles.
+                <strong>Archivo:</strong> elige un expediente del índice para abrirlo;
+                su documento y su ficha de análisis aparecen a su lado.
               </p>
             </div>
           </div>
-          <div class="documents-toolbar" aria-label="Puertas del mapa">
-            <span class="documents-toolbar-label">Elige una puerta</span>
-            <div
-              class="document-filters"
-              role="group"
-              aria-label="Puertas del mapa"
-            >
-              <button
-                type="button"
-                class="document-filter is-active"
-                data-document-filter="all"
-              >
-                Todo
-              </button>
-              <button
-                type="button"
-                class="document-filter"
-                data-document-filter="gameplay"
-              >
-                Gameplay
-              </button>
-              <button
-                type="button"
-                class="document-filter"
-                data-document-filter="systems"
-              >
-                Sistemas
-              </button>
-              <button
-                type="button"
-                class="document-filter"
-                data-document-filter="ux"
-              >
-                UX / UI
-              </button>
-              <button
-                type="button"
-                class="document-filter"
-                data-document-filter="research"
-              >
-                Experimentos
-              </button>
+          <div class="dx-toolbar" id="documents-toolbar" role="search" aria-label="Buscar y filtrar expedientes">
+            <div class="dx-field">
+              <label for="documents-search" id="documents-search-label">Buscar expediente</label>
+              <input id="documents-search" type="search" autocomplete="off" spellcheck="false" placeholder="Título, proyecto, formato…" />
             </div>
+            <div class="dx-field">
+              <span class="dx-label" id="documents-filter-label">Categoría</span>
+              <div class="dx-filters" role="group" aria-labelledby="documents-filter-label">
+              <button type="button" class="dx-filter is-active" data-document-filter="all" aria-pressed="true">Todo</button>
+              <button type="button" class="dx-filter" data-document-filter="gameplay" aria-pressed="false">Gameplay</button>
+              <button type="button" class="dx-filter" data-document-filter="systems" aria-pressed="false">Sistemas</button>
+              <button type="button" class="dx-filter" data-document-filter="ux" aria-pressed="false">UX / UI</button>
+              <button type="button" class="dx-filter" data-document-filter="research" aria-pressed="false">Experimentos</button>
+              </div>
+            </div>
+            <button type="button" class="dx-clear" id="documents-clear" disabled>Limpiar filtros</button>
           </div>
-          <div class="documents-grid" id="documents-grid"></div>
+          <p class="sr-only" id="documents-status" role="status" aria-live="polite"></p>
+          <div class="dx-archive" id="documents-grid"></div>
         </section>
 
-        <!-- RECONOCIMIENTOS: estantería con físicas (los trofeos se generan desde el bloque de script.js). -->
-        <section class="section shelf-section" id="awards" aria-labelledby="shelf-title">
+        <!-- RECONOCIMIENTOS: torre de premios estilo Tetris (los bloques los genera el bloque 31 de script.js). -->
+        <section class="section shelf-section tower-section" id="awards" aria-labelledby="shelf-title">
           <div class="section-heading">
             <div>
               <p class="eyebrow">Reconocimientos</p>
-              <h2 id="shelf-title">Estantería<br /><em>con físicas.</em></h2>
+              <h2 id="shelf-title">Torre<br /><em>de premios.</em></h2>
             </div>
             <p class="section-intro">
-              Mis trofeos, ordenados en sus baldas. Si te apetece, agárralos y
-              suéltalos: la gravedad hace el resto. Pulsa uno para leer su ficha.
+              Cada partida te propone una figura: mira la silueta del fondo y mueve
+              los 8 premios a cualquier columna hasta que la pila la copie.
+              Pulsa un premio para ver su ficha.
             </p>
+          </div>
+
+          <div class="tw-hud" id="tw-hud">
+            <p class="tw-floors">
+              <span data-tw="floors">Pisos</span>
+              <b id="tw-count">0</b><span class="tw-of"> / 8</span>
+            </p>
+            <div class="tw-pips" id="tw-pips" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <p class="tw-msg" id="tw-msg" aria-live="polite"></p>
+            <button type="button" class="shelf-reset" id="shelf-reset">Volver a soltar</button>
           </div>
 
           <div class="shelf-cabinet" id="shelf-cabinet">
-            <div class="shelf-stage" id="shelf-stage">
-              <div class="shelf-planks" aria-hidden="true"></div>
-            </div>
+            <div class="shelf-stage" id="shelf-stage" role="group" aria-label="Zona de juego: premios apilables en cualquier columna"></div>
           </div>
 
-          <div class="shelf-toolbar">
-            <p class="shelf-hint">
-              <span class="shelf-hint-mouse">Arrastra para lanzar · clic para ver la ficha</span>
-              <span class="shelf-hint-touch">Mantén pulsado para arrastrar · toca para ver la ficha</span>
-            </p>
-            <button type="button" class="shelf-reset" id="shelf-reset">Ordenar estantería</button>
-          </div>
-
-          <div class="shelf-detail" id="shelf-detail" aria-live="polite">
-            <p class="shelf-detail-empty">Selecciona un trofeo para ver qué logré y en qué contexto.</p>
-          </div>
+          <p class="shelf-hint">
+            <span class="shelf-hint-mouse">Arrastra un premio a cualquier columna: se apila encima · pulsa sin arrastrar para ver la ficha</span>
+            <span class="shelf-hint-touch">Arrastra un premio con el dedo a cualquier columna · toca sin arrastrar para ver su ficha</span>
+            <span class="tw-hint-key">Teclado: flechas seleccionan el premio más próximo · Enter abre la ficha · Espacio agarra/suelta; al agarrar, ← → cambian de columna</span>
+          </p>
         </section>
 
         <!-- EXPERIENCIA: mapa tipo Overworld renderizado por JavaScript. -->
@@ -476,6 +526,131 @@
         </section>
         <!-- CONTACTO · HOGUERA (estilo Souls) -->
 <section class='savepoint' id='contact' aria-labelledby='sp-title' data-state='idle'>
+  <div class='ds-backdrop' aria-hidden='true'>
+    <span class='ds-sky'></span>
+    <span class='ds-sun'><i class='ds-sun-rays'></i><i class='ds-sun-corona'></i><i class='ds-sun-disc'></i></span>
+    <svg class="ds-ruins ds-ruins--far" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <defs>
+        <linearGradient id="dsc-win" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffb866"/>
+          <stop offset="1" stop-color="#c2531a"/>
+        </linearGradient>
+      </defs>
+      <g class="ds-win-glow" fill="url(#dsc-win)">
+        <path class="ds-w1" d="M172 360V300Q172 268 196 256Q220 268 220 300V360Z"/>
+        <path class="ds-w2" d="M1198 270V215Q1210 190 1222 215V270Z"/>
+        <path class="ds-w3" d="M610 322a22 22 0 1 0 44 0a22 22 0 1 0-44 0Z"/>
+        <path class="ds-w1" d="M1500 360V310Q1500 284 1524 274Q1548 284 1548 310V360Z"/>
+      </g>
+      <g fill="#171c27" fill-rule="evenodd">
+        <path d="M0 360V220H48L56 196H96L104 230H150L158 205H214V235H262L270 215H330V250H420V360Z
+                 M62 360V300Q62 268 86 256Q110 268 110 300V360Z
+                 M172 360V300Q172 268 196 256Q220 268 220 300V360Z
+                 M284 360V310Q284 282 306 272Q328 282 328 310V360Z"/>
+        <path d="M44 240V120L52 40L60 120V240Z"/>
+        <path d="M360 250V150L372 70L384 150V250Z"/>
+        <path d="M520 360V290H560L566 262H612L620 292H690L696 270H760L768 300H830V360Z
+                 M610 322a22 22 0 1 0 44 0a22 22 0 1 0-44 0Z"/>
+        <path d="M860 360V210L872 112L884 98L896 112L908 210V360Z M881 220h6v34h-6Z"/>
+        <path d="M1110 360V160H1126L1130 120H1150L1154 90L1210 40L1266 90L1270 120H1290L1294 160H1310V360Z
+                 M1198 270V215Q1210 190 1222 215V270Z"/>
+        <path d="M1310 360V250H1352L1358 228H1410L1416 262H1470L1476 238H1540V280H1600V360Z
+                 M1334 360V310Q1334 284 1356 274Q1378 284 1378 310V360Z
+                 M1430 360V312Q1430 286 1452 276Q1474 286 1474 312V360Z
+                 M1500 360V310Q1500 284 1524 274Q1548 284 1548 310V360Z"/>
+      </g>
+    </svg>
+    <span class='ds-fog ds-fog--a'></span>
+    <span class='ds-fog ds-fog--b'></span>
+    <svg class="ds-ruins ds-ruins--near" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <g fill="#06070a">
+        <path d="M0 360V150L14 138L30 152L44 146V360Z"/>
+        <path d="M190 360V240L204 226L220 238L232 232V360Z"/>
+        <path d="M44 214Q110 118 190 218L190 244Q110 164 44 252Z"/>
+        <path d="M1556 360V172L1572 160L1586 174L1600 168V360Z"/>
+        <path d="M1368 360V254L1384 242L1398 252L1410 246V360Z"/>
+        <path d="M1556 218Q1480 126 1410 222L1410 248Q1480 170 1556 256Z"/>
+        <path d="M0 360V338L90 334L160 342L260 332L380 340L520 334L700 344L860 336L1040 342L1200 332L1360 340L1480 334L1600 340V360Z"/>
+      </g>
+    </svg>
+    <span class='ds-light'></span>
+    <div class='ds-shrine'>
+      <svg class="ds-arch" viewBox="0 0 380 480" focusable="false">
+        <defs>
+          <linearGradient id="dsc-rim" gradientUnits="userSpaceOnUse" x1="0" y1="480" x2="0" y2="60">
+            <stop offset="0" stop-color="#ff9a4d" stop-opacity=".6"/>
+            <stop offset="1" stop-color="#ff9a4d" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g fill="#0a0c11">
+          <path d="M34 480V238L28 228H78L72 238V480Z"/>
+          <path d="M20 228H84V210H20Z"/>
+          <path d="M306 480V302L316 286L330 298L338 282V480Z"/>
+          <path d="M50 212C54 120 120 62 196 44L206 72C142 92 100 140 96 212Z"/>
+          <path d="M330 284C328 238 304 198 272 172L254 194C282 216 296 246 296 284Z"/>
+          <path d="M0 480V454L40 448L84 458L130 450L190 460L250 452L300 460L350 448L380 454V480Z"/>
+        </g>
+        <g fill="none" stroke="url(#dsc-rim)" stroke-width="2">
+          <path d="M96 212C100 140 142 92 206 72"/>
+          <path d="M78 238V468"/>
+          <path d="M306 302V468"/>
+          <path d="M254 194C282 216 296 246 296 284"/>
+        </g>
+      </svg>
+      <div class='ds-fire'>
+        <i class='ds-flame ds-flame--b'></i>
+        <i class='ds-flame ds-flame--m'></i>
+        <i class='ds-flame ds-flame--f'></i>
+        <i class='ds-core'></i>
+        <svg class="ds-sword" viewBox="0 0 60 260" focusable="false">
+          <circle cx="30" cy="8" r="6" fill="#3a2f22" stroke="#6a5638" stroke-width="1.2"/>
+          <rect x="26" y="13" width="8" height="38" rx="2" fill="#2a2118"/>
+          <path d="M26 20H34M26 28H34M26 36H34M26 44H34" stroke="#5a4630" stroke-width="1.4"/>
+          <rect x="6" y="50" width="48" height="8" rx="2" fill="#4a4030" stroke="#7a6444" stroke-width="1"/>
+          <path d="M22 58H38L34 244L30 254L26 244Z" fill="#3a3f48" stroke="#8a93a0" stroke-opacity=".55" stroke-width="1.2"/>
+          <path d="M30 60V244" stroke="#10131a" stroke-width="2"/>
+          <g class="ds-coil" fill="none" stroke="#7a6240" stroke-width="3" stroke-linecap="round">
+            <path d="M14 112Q30 124 46 114"/>
+            <path d="M46 132Q30 144 14 134"/>
+            <path d="M14 152Q30 164 46 154"/>
+            <path d="M46 172Q30 184 14 174"/>
+            <path d="M14 192Q30 204 46 194"/>
+          </g>
+        </svg>
+        <svg class="ds-mound" viewBox="0 0 200 60" focusable="false">
+          <path d="M0 60C8 38 40 24 100 22C160 24 192 38 200 60Z" fill="#17120f"/>
+          <path d="M20 54C40 40 70 34 100 34C130 34 160 40 180 54" fill="none" stroke="#0b0807" stroke-width="3"/>
+          <g class="ds-cracks" fill="none" stroke="#ff7a21" stroke-width="2" stroke-linecap="round">
+            <path d="M44 48L62 40L74 46"/>
+            <path d="M92 40L102 32L114 38L126 34"/>
+            <path d="M138 46L152 42L162 48"/>
+          </g>
+        </svg>
+        <span class='ds-sparks'><i style="--sx:2px;--sw:24px;--d:3.9s;--dl:-2.3s;--r:197px"></i><i style="--sx:25px;--sw:30px;--d:4.2s;--dl:-0.8s;--r:264px"></i><i style="--sx:-7px;--sw:-12px;--d:4.0s;--dl:-3.6s;--r:312px"></i><i style="--sx:-24px;--sw:24px;--d:4.3s;--dl:-2.6s;--r:190px"></i><i style="--sx:13px;--sw:-26px;--d:2.8s;--dl:-0.1s;--r:211px"></i><i style="--sx:12px;--sw:-34px;--d:3.8s;--dl:-1.7s;--r:200px"></i><i style="--sx:7px;--sw:-30px;--d:3.4s;--dl:-0.0s;--r:171px"></i><i style="--sx:3px;--sw:23px;--d:5.2s;--dl:-5.2s;--r:171px"></i><i style="--sx:19px;--sw:20px;--d:4.6s;--dl:-2.3s;--r:157px"></i><i style="--sx:-22px;--sw:-22px;--d:2.9s;--dl:-0.8s;--r:167px"></i><i style="--sx:-25px;--sw:-16px;--d:3.1s;--dl:-2.9s;--r:270px"></i><i style="--sx:-2px;--sw:23px;--d:2.8s;--dl:-1.8s;--r:322px"></i><i style="--sx:-9px;--sw:12px;--d:3.4s;--dl:-0.1s;--r:254px"></i><i style="--sx:22px;--sw:-14px;--d:3.2s;--dl:-0.3s;--r:165px"></i></span>
+      </div>
+    </div>
+    <span class='ds-fog ds-fog--c'></span>
+    <span class='ds-msg ds-msg--sun'>Praise the sun! \[T]/</span>
+    <span class='ds-sign'></span>
+    <span class='ds-item'><svg class="ds-estus" viewBox="0 0 40 64" focusable="false">
+          <defs>
+            <linearGradient id="dsc-liquid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffd27a"/>
+              <stop offset="1" stop-color="#e0661c"/>
+            </linearGradient>
+          </defs>
+          <rect x="15" y="3" width="10" height="7" rx="1.5" fill="#6b4a2a"/>
+          <rect x="16" y="9" width="8" height="8" fill="#2a2d33" stroke="#4a4f58" stroke-width="1"/>
+          <path d="M16 17C6 24 3 32 3 42a17 17 0 0 0 34 0c0-10-3-18-13-25Z" fill="#14161b" stroke="#58606b" stroke-width="1.5"/>
+          <path d="M6.5 40c0-3 1.5-5 3-6.5 6 3 15 3 24 0 1.2 1.6 1.5 4 .1 6.5a14.6 14.6 0 0 1-27.1 0Z" fill="url(#dsc-liquid)"/>
+          <circle class="ds-bubble" cx="16" cy="44" r="1.6" fill="#fff2c4"/>
+          <circle class="ds-bubble ds-bubble--b" cx="24" cy="48" r="1.1" fill="#fff2c4"/>
+          <path d="M9 36C9 31 12 27 15 24" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+        </svg></span>
+    <span class='ds-ash'><i style="--x:46.6%;--y:41.5%;--d:25.5s;--dl:-11.4s;--s:2px;--sw:-28px"></i><i style="--x:42.2%;--y:33.3%;--d:21.5s;--dl:-0.0s;--s:2px;--sw:21px"></i><i style="--x:22.2%;--y:34.1%;--d:28.0s;--dl:-1.2s;--s:1px;--sw:-33px"></i><i style="--x:44.4%;--y:3.8%;--d:24.5s;--dl:-9.5s;--s:2px;--sw:-25px"></i><i style="--x:22.0%;--y:53.3%;--d:16.2s;--dl:-6.0s;--s:2px;--sw:28px"></i><i style="--x:94.1%;--y:41.2%;--d:24.0s;--dl:-4.4s;--s:3px;--sw:-39px"></i><i style="--x:89.2%;--y:67.6%;--d:19.5s;--dl:-3.1s;--s:2px;--sw:-44px"></i><i style="--x:86.7%;--y:50.7%;--d:21.9s;--dl:-2.4s;--s:1px;--sw:35px"></i><i style="--x:73.0%;--y:33.9%;--d:21.9s;--dl:-6.4s;--s:3px;--sw:-24px"></i><i style="--x:14.1%;--y:40.9%;--d:25.1s;--dl:-7.0s;--s:1px;--sw:-21px"></i><i style="--x:8.6%;--y:35.5%;--d:19.5s;--dl:-3.4s;--s:1px;--sw:53px"></i><i style="--x:56.9%;--y:13.4%;--d:21.1s;--dl:-20.7s;--s:3px;--sw:-57px"></i><i style="--x:5.4%;--y:4.4%;--d:28.7s;--dl:-27.7s;--s:2px;--sw:-58px"></i><i style="--x:63.1%;--y:41.1%;--d:26.2s;--dl:-3.6s;--s:2px;--sw:-24px"></i><i style="--x:45.5%;--y:32.1%;--d:16.6s;--dl:-13.2s;--s:2px;--sw:42px"></i><i style="--x:10.2%;--y:40.4%;--d:17.1s;--dl:-16.1s;--s:3px;--sw:-51px"></i><i style="--x:57.0%;--y:52.4%;--d:21.4s;--dl:-13.0s;--s:1px;--sw:-25px"></i><i style="--x:63.4%;--y:81.5%;--d:28.3s;--dl:-11.0s;--s:2px;--sw:48px"></i><i style="--x:46.4%;--y:45.8%;--d:23.3s;--dl:-7.2s;--s:1px;--sw:-50px"></i><i style="--x:4.1%;--y:78.6%;--d:17.6s;--dl:-4.5s;--s:3px;--sw:-43px"></i></span>
+    <span class='ds-vignette'></span>
+    <span class='ds-grain'></span>
+  </div>
   <pre class='sp-ascii-backdrop' aria-hidden='true'>
        _||_                 _||_                    _||_
       |    |      ___      |    |       ___        |    |
@@ -579,6 +754,8 @@
   </div>
 </section>
         
+      </main>
+
       <!-- PIE DE PÁGINA: créditos y retorno al inicio. -->
       <footer class="footer">
         <span>© 2026 Pablo Menéndez-Morán</span
@@ -609,6 +786,6 @@
     </div>
 
       <!-- Comportamiento común: renderizado, idioma y controles. -->
-    <script src="script.js?v=62"></script>
+    <script src="script.js?v=112"></script>
   </body>
 </html>

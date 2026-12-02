@@ -5,16 +5,13 @@ document.addEventListener("DOMContentLoaded", () => {
     applyStaticLanguage();
     renderProjectPage();
   } else {
-    renderSkills();
     renderProjects();
+    renderSkills();
     renderDocuments();
-    renderExperiences();
-    renderAwards();
     applyStaticLanguage();
     setupDocumentFilters();
     setupScrollAnimations();
-    setup3DCards();
-    setupFloatingPhysics();
+        setupFloatingPhysics();
   }
   setupNavigation();
   $("#modal-close")?.addEventListener("click", closeModal);
@@ -1469,8 +1466,8 @@ const siteCopy = {
       en: "I design playable experiences focused on narrative and systems. I turn ideas into prototypes, test them and refine them through feedback.",
     },
     button: {
-      es: "Ver caso destacado →",
-      en: "View featured case →",
+      es: "Ver proyectos →",
+      en: "View projects →",
     },
   },
   about: {
@@ -1613,16 +1610,16 @@ const siteCopy = {
       en: "Experiments<br><em>and documents.</em>",
     },
     intro: {
-      es: "Un único nivel conectado: cada sala reúne documentos, experimentos y pruebas de diseño en un mismo recorrido.",
-      en: "One connected floor: each room brings planning documents, experiments and design tests into a single route.",
+      es: "Un archivo de casos: cada expediente reúne documentos, experimentos y pruebas de diseño con su ficha de datos.",
+      en: "A case archive: each file brings documents, experiments and design tests together with its data sheet.",
     },
     archive: {
-      es: "Elige una puerta",
-      en: "Choose a gate",
+      es: "Filtrar expedientes",
+      en: "Filter case files",
     },
     definition: {
-      es: "<strong>Recorrido:</strong> explora el nivel de sala en sala. Cada puerta abre su ficha con más detalles.",
-      en: "<strong>Route:</strong> explore the floor room by room. Each door opens a detailed profile.",
+      es: "<strong>Archivo:</strong> elige un expediente del índice para abrirlo; su documento y su ficha de análisis aparecen a su lado.",
+      en: "<strong>Archive:</strong> pick a file from the index to open it; its document and analysis sheet appear next to it.",
     },
     filters: {
       all: {
@@ -2158,278 +2155,431 @@ function renderProjectPage() {
   }
 }
 
-// 14. DOCUMENTACIÓN: mapa de salas, detalle modal y puertas de filtro.
+// 14. DOCUMENTACIÓN: archivo de casos (índice de expedientes, documento abierto y ficha de análisis).
 let activeDocumentFilter = "all";
-let documentRouteObserver = null;
-let documentRouteFrame = 0;
+let documentQuery = "";
+let selectedDocumentIndex = null;
+const openedDocuments = new Set();
+const missingDocumentPreviews = new Set();
 
-function openDocumentModal(item) {
-  const external = item.url
-    ? `<a class="button button-dark" href="${item.url}" target="_blank" rel="noreferrer">${tr("Abrir enlace externo")} ↗</a>`
-    : `<p class="modal-note">${tr("Documento por publicar")}</p>`;
-  openModal(
-    `<img class="document-modal-image" src="${item.image}" alt=""><p class="eyebrow">${tr(item.label)} · ${item.year}</p><h2 id="modal-title">${tr(item.title)}</h2><p class="modal-lede">${tr(item.description)}</p><div class="project-meta"><span>${tr("Proyecto relacionado")}<b>${tr(item.project)}</b></span><span>${tr("Formato")}<b>${item.format}</b></span><span>${tr("Idiomas")}<b>${item.languages}</b></span></div>${external}`,
-  );
-}
+/* Campos de análisis opcionales: solo se muestran si existen en el dato (string o {es, en}). */
+const DOCUMENT_ANALYSIS_FIELDS = ["source", "question", "method", "finding", "application"];
 
-function renderDocumentRoom(item, documentIndex, roomIndex, isTestingRoom) {
-  const english = language === "en";
-  const roomType = isTestingRoom
-    ? english ? "PLAYTEST ROOM" : "SALA DE PRUEBAS"
-    : english ? "PLANNING ROOM" : "SALA DE PLANIFICACIÓN";
-  const missingPreview = english ? "PREVIEW NOT AVAILABLE" : "VISTA PREVIA NO DISPONIBLE";
+const documentCopy = {
+  es: {
+    indexTitle: "Índice de expedientes",
+    indexLabel: "Lista de expedientes",
+    sheetLabel: "Documento abierto",
+    analysisTitle: "Ficha de análisis",
+    searchLabel: "Buscar expediente",
+    searchPlaceholder: "Título, proyecto, formato…",
+    filterLabel: "Categoría",
+    clear: "Limpiar filtros",
+    toolbarLabel: "Buscar y filtrar expedientes",
+    code: "Código",
+    category: "Categoría",
+    project: "Proyecto relacionado",
+    format: "Formato",
+    year: "Año",
+    languages: "Idiomas",
+    status: "Estado",
+    linked: "Enlace disponible",
+    unpublished: "Documento por publicar",
+    analysis: "Análisis",
+    undocumented: "No documentado",
+    fields: {
+      source: "Fuente",
+      question: "Pregunta",
+      method: "Método",
+      finding: "Hallazgo",
+      application: "Aplicación al diseño",
+    },
+    observations: "Observaciones",
+    formTitle: "Formulario de expediente",
+    stampLinked: "DOCUMENTO DISPONIBLE",
+    stampPending: "POR PUBLICAR",
+    previewMissing: "VISTA PREVIA NO DISPONIBLE",
+    previewAlt: (title) => `Vista previa de ${title}`,
+    viewDocument: "Ver documento",
+    noResults: "Ningún expediente coincide con la búsqueda o el filtro.",
+    emptySheetTitle: "Sin expediente abierto",
+    emptySheet: "Ajusta la búsqueda o limpia los filtros para volver a ver los expedientes.",
+    emptyAnalysis: "La ficha se completará cuando haya un expediente abierto.",
+    results: (n, total) => `${n} de ${total} expedientes visibles.`,
+    opened: (code, title) => `${code} abierto: ${title}.`,
+  },
+  en: {
+    indexTitle: "Case file index",
+    indexLabel: "Case file list",
+    sheetLabel: "Open document",
+    analysisTitle: "Analysis sheet",
+    searchLabel: "Search case files",
+    searchPlaceholder: "Title, project, format…",
+    filterLabel: "Category",
+    clear: "Clear filters",
+    toolbarLabel: "Search and filter case files",
+    code: "Code",
+    category: "Category",
+    project: "Related project",
+    format: "Format",
+    year: "Year",
+    languages: "Languages",
+    status: "Status",
+    linked: "Link available",
+    unpublished: "Document to be published",
+    analysis: "Analysis",
+    undocumented: "Not documented",
+    fields: {
+      source: "Source",
+      question: "Question",
+      method: "Method",
+      finding: "Finding",
+      application: "Design application",
+    },
+    observations: "Remarks",
+    formTitle: "Case file form",
+    stampLinked: "DOCUMENT AVAILABLE",
+    stampPending: "TO BE PUBLISHED",
+    previewMissing: "PREVIEW NOT AVAILABLE",
+    previewAlt: (title) => `Preview of ${title}`,
+    viewDocument: "View document",
+    noResults: "No case file matches the search or the filter.",
+    emptySheetTitle: "No file open",
+    emptySheet: "Adjust the search or clear the filters to see the case files again.",
+    emptyAnalysis: "The sheet will be filled in once a case file is open.",
+    results: (n, total) => `${n} of ${total} case files visible.`,
+    opened: (code, title) => `${code} opened: ${title}.`,
+  },
+};
 
-  return `
-    <article class="document-card document-room${isTestingRoom ? " document-room--testing" : " document-room--planning"}" style="--room-index:${roomIndex};--room-accent:${isTestingRoom ? "#ff795f" : "#e1bb70"}" data-document-card="${documentIndex}">
-      <div class="document-room-head">
-        <span class="document-room-number">${english ? "ROOM" : "SALA"} ${String(roomIndex + 1).padStart(2, "0")}</span>
-        <span class="document-room-type">${roomType}</span>
-      </div>
-      <div class="document-room-viewport">
-        <img class="document-room-image" src="${item.image}" alt="" loading="lazy">
-        <span class="document-room-empty" aria-hidden="true">${missingPreview}</span>
-        <span class="document-room-format">${item.format}</span>
-      </div>
-      <div class="document-room-body">
-        <div class="document-room-meta-top">
-          <span class="document-room-category">${tr(item.label)}</span>
-          <span class="document-room-year">${item.year}</span>
-        </div>
-        <h3>${tr(item.title)}</h3>
-        <p class="document-room-description">${tr(item.description)}</p>
-        <div class="document-room-footer">
-          <span>${tr(item.project)}</span>
-          <span>${item.languages}</span>
-        </div>
-      </div>
-    </article>`;
-}
+const dxText = () => documentCopy[language === "en" ? "en" : "es"];
+const dxPad = (value) => String(value).padStart(2, "0");
+const dxCode = (index) => `EXP-${dxPad(index + 1)}`;
+const dxEsc = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+const dxNormalize = (value) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const dxValue = (value) => (value == null || value === "" ? "" : String(tr(value) ?? "").trim());
 
-function renderDocumentLevel(rooms, roomCount) {
-  const english = language === "en";
-  const roomLabel = english ? "rooms" : "salas";
-  const zoneTitle = english ? "Level routes" : "Recorrido de niveles";
-  const zoneId = "documents-level-title";
-
-  return `
-    <section class="documents-zone documents-zone--dungeon" aria-labelledby="${zoneId}">
-      <header class="documents-zone-head">
-        <div class="documents-zone-heading">
-          <span class="documents-zone-index">01 / ${english ? "FLOOR · ARCHIVE" : "NIVEL · ARCHIVO"}</span>
-          <h3 id="${zoneId}">${zoneTitle}</h3>
-        </div>
-        <span class="documents-zone-count"><b>${String(roomCount).padStart(2, "0")}</b> ${roomLabel}</span>
-      </header>
-      <div class="documents-room-grid documents-dungeon-grid">
-        <svg class="documents-route-map" aria-hidden="true" focusable="false"></svg>
-        ${rooms}
-      </div>
-    </section>`;
-}
-
-function drawDocumentMapRoutes() {
-  document.querySelectorAll("#documents-grid .documents-room-grid").forEach((grid) => {
-    const svg = grid.querySelector(".documents-route-map");
-    const rooms = [...grid.querySelectorAll(".document-room")];
-    if (!svg || !rooms.length) return;
-
-    const gridRect = grid.getBoundingClientRect();
-    const width = Math.max(1, Math.round(grid.clientWidth));
-    const height = Math.max(1, Math.round(grid.clientHeight));
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.setAttribute("width", String(width));
-    svg.setAttribute("height", String(height));
-
-    const paths = rooms.slice(1).map((room, index) => {
-      const previous = rooms[index].getBoundingClientRect();
-      const next = room.getBoundingClientRect();
-      let path, sx, sy, ex, ey;
-      if (Math.abs(previous.top - next.top) < 5) {
-        const y = previous.top - gridRect.top + previous.height / 2;
-        const movingRight = previous.left < next.left;
-        const x1 = (movingRight ? previous.right : previous.left) - gridRect.left;
-        const x2 = (movingRight ? next.left : next.right) - gridRect.left;
-        path = `M ${x1} ${y} L ${x2} ${y}`;
-        const dx = movingRight ? 12 : -12;
-        sx = x1 + dx; sy = y; ex = x2 - dx; ey = y;
-      } else {
-        const x1 = previous.left - gridRect.left + previous.width / 2;
-        const y1 = previous.bottom - gridRect.top;
-        const x2 = next.left - gridRect.left + next.width / 2;
-        const y2 = next.top - gridRect.top;
-        const bend = Math.max(6, Math.min(30, (y2 - y1) / 2));
-        path = `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
-        sx = x1; sy = y1 + 12; ex = x2; ey = y2 - 12;
-      }
-      return `<path class="documents-route-hall" d="${path}"></path><path class="documents-route-wall" d="${path}"></path><path class="documents-route-floor" d="${path}"></path><path class="documents-route-line" d="${path}"></path>`;
+function getVisibleDocuments() {
+  const words = dxNormalize(documentQuery).trim().split(/\s+/).filter(Boolean);
+  return documents
+    .map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => {
+      if (activeDocumentFilter !== "all" && item.category !== activeDocumentFilter) return false;
+      if (!words.length) return true;
+      const haystack = dxNormalize(
+        [dxCode(index), tr(item.title), tr(item.project), tr(item.label), tr(item.description), item.format, item.year, item.languages].join(" "),
+      );
+      return words.every((word) => haystack.includes(word));
     });
-    svg.innerHTML = paths.join("");
-  });
 }
 
-function layoutDocumentRooms() {
-  document.querySelectorAll("#documents-grid .documents-room-grid").forEach((grid) => {
-    const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").length);
-    grid.querySelectorAll(".document-room").forEach((room, index) => {
-      const row = Math.floor(index / columns);
-      const offset = index % columns;
-      const column = row % 2 === 0 ? offset + 1 : columns - offset;
-      room.style.gridColumn = String(column);
-      room.style.gridRow = String(row + 1);
-    });
-  });
+function announceDocuments(message) {
+  const live = $("#documents-status");
+  if (!live) return;
+  live.textContent = "";
+  window.setTimeout(() => {
+    live.textContent = message;
+  }, 30);
 }
 
-function scheduleDocumentRouteDraw() {
-  if (documentRouteFrame) cancelAnimationFrame(documentRouteFrame);
-  documentRouteFrame = requestAnimationFrame(() => {
-    documentRouteFrame = 0;
-    drawDocumentMapRoutes();
-  });
+function updateDocumentToolbar() {
+  const c = dxText();
+  const label = $("#documents-search-label");
+  const search = $("#documents-search");
+  const filterLabel = $("#documents-filter-label");
+  const clear = $("#documents-clear");
+  const toolbar = $("#documents-toolbar");
+  if (label) label.textContent = c.searchLabel;
+  if (search) search.placeholder = c.searchPlaceholder;
+  if (filterLabel) filterLabel.textContent = c.filterLabel;
+  if (toolbar) toolbar.setAttribute("aria-label", c.toolbarLabel);
+  if (clear) {
+    clear.textContent = c.clear;
+    clear.disabled = activeDocumentFilter === "all" && !documentQuery.trim();
+  }
 }
 
-window.addEventListener("resize", () => {
-  layoutDocumentRooms();
-  scheduleDocumentRouteDraw();
-}, { passive: true });
-
-function renderDocuments() {
+function renderDocuments(options = {}) {
   const target = $("#documents-grid");
   if (!target) return;
-  const visibleDocuments = documents.filter(
-    (item) => activeDocumentFilter === "all" || item.category === activeDocumentFilter,
-  );
+  const c = dxText();
+  const visible = getVisibleDocuments();
   const count = $("#documents-count");
-  if (count) count.textContent = String(documents.length).padStart(2, "0");
+  if (count) count.textContent = dxPad(documents.length);
 
-  const rooms = visibleDocuments.map((item, roomIndex) =>
-    renderDocumentRoom(
-      item,
-      documents.indexOf(item),
-      roomIndex,
-      item.label.es === "EXPERIMENTO",
-    ),
-  ).join("");
-  target.innerHTML = renderDocumentLevel(rooms, visibleDocuments.length);
-  layoutDocumentRooms();
+  if (!visible.some((entry) => entry.index === selectedDocumentIndex)) {
+    selectedDocumentIndex = visible.length ? visible[0].index : null;
+  }
+  updateDocumentToolbar();
 
-  target.querySelectorAll(".document-room-image").forEach((image) => {
-    const room = image.closest(".document-room");
-    const markMissing = () => room?.classList.add("has-no-preview");
+  const items = visible
+    .map(({ item, index }) => {
+      const selected = index === selectedDocumentIndex;
+      return `<li class="dx-item${selected ? " is-active" : ""}" role="option" id="dx-option-${index}" data-dx-index="${index}" aria-selected="${selected}" tabindex="${selected ? 0 : -1}">
+        <span class="dx-item-code">${dxCode(index)}</span>
+        <span class="dx-item-main">
+          <span class="dx-item-title">${dxEsc(tr(item.title))}</span>
+          <span class="dx-item-cat">${dxEsc(tr(item.label))} · ${dxEsc(item.year)}</span>
+        </span>
+        <span class="dx-item-mark" aria-hidden="true">▶</span>
+      </li>`;
+    })
+    .join("");
+  const list = visible.length
+    ? `<ul class="dx-list" id="dx-list" role="listbox" aria-orientation="vertical" aria-label="${dxEsc(c.indexLabel)}">${items}</ul>`
+    : `<div class="dx-empty"><p>${dxEsc(c.noResults)}</p></div>`;
+
+  target.innerHTML = `
+    <div class="dx-desk">
+      <section class="dx-panel dx-index" aria-labelledby="dx-index-title">
+        <header class="dx-panel-head">
+          <span class="dx-panel-no" aria-hidden="true">01</span>
+          <h3 id="dx-index-title">${dxEsc(c.indexTitle)}</h3>
+          <span class="dx-panel-meta">${dxPad(visible.length)} / ${dxPad(documents.length)}</span>
+        </header>
+        ${list}
+      </section>
+      <section class="dx-sheet" id="dx-sheet" aria-label="${dxEsc(c.sheetLabel)}"></section>
+      <aside class="dx-panel dx-analysis" id="dx-analysis" aria-label="${dxEsc(c.analysisTitle)}"></aside>
+    </div>`;
+
+  renderDocumentSheet(false);
+  renderDocumentAnalysis();
+
+  const listNode = $("#dx-list");
+  if (listNode) {
+    listNode.addEventListener("click", (event) => {
+      const option = event.target.closest(".dx-item");
+      if (option) selectDocument(Number(option.dataset.dxIndex), { user: true, scroll: event.detail > 0 });
+    });
+    listNode.addEventListener("keydown", (event) => {
+      const option = event.target.closest(".dx-item");
+      if (!option) return;
+      const options = [...listNode.querySelectorAll(".dx-item")];
+      const position = options.indexOf(option);
+      let next = null;
+      if (event.key === "ArrowDown" || event.key === "ArrowRight") next = options[Math.min(options.length - 1, position + 1)];
+      else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = options[Math.max(0, position - 1)];
+      else if (event.key === "Home") next = options[0];
+      else if (event.key === "End") next = options[options.length - 1];
+      if (next) {
+        event.preventDefault();
+        options.forEach((node) => { node.tabIndex = node === next ? 0 : -1; });
+        next.focus();
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectDocument(Number(option.dataset.dxIndex), { user: true });
+      }
+    });
+  }
+
+  if (options.announce) announceDocuments(c.results(visible.length, documents.length));
+}
+
+function selectDocument(index, { user = false, scroll = false } = {}) {
+  if (!documents[index]) return;
+  selectedDocumentIndex = index;
+  document.querySelectorAll("#dx-list .dx-item").forEach((option) => {
+    const active = Number(option.dataset.dxIndex) === index;
+    option.setAttribute("aria-selected", String(active));
+    option.classList.toggle("is-active", active);
+    option.tabIndex = active ? 0 : -1;
+  });
+  renderDocumentSheet(user);
+  renderDocumentAnalysis();
+  if (!user) return;
+
+  const c = dxText();
+  announceDocuments(c.opened(dxCode(index), tr(documents[index].title)));
+  claimDocumentProgress(index);
+  if (scroll && window.matchMedia("(max-width: 1000px)").matches) {
+    const sheet = $("#dx-sheet");
+    const top = sheet ? sheet.getBoundingClientRect().top : 0;
+    if (sheet && (top > window.innerHeight * 0.7 || top < 0)) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      sheet.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    }
+  }
+}
+
+/* Recompensas existentes (mismas claves que el antiguo mapa): idempotentes, no se duplican al reabrir. */
+function claimDocumentProgress(index) {
+  const game = window.pmmGame;
+  if (!game) return;
+  openedDocuments.add(index);
+  game.claim("room:" + index, 2);
+  if (openedDocuments.size >= documents.length) {
+    game.claim("map_all", 10);
+    game.unlock("map");
+  }
+}
+
+function renderDocumentSheet(animate) {
+  const host = $("#dx-sheet");
+  if (!host) return;
+  const c = dxText();
+  const index = selectedDocumentIndex;
+  const item = documents[index];
+
+  if (!item) {
+    host.innerHTML = `<div class="dx-empty dx-empty--sheet">
+      <b>${dxEsc(c.emptySheetTitle)}</b>
+      <p>${dxEsc(c.emptySheet)}</p>
+      <button type="button" class="dx-btn dx-btn--ink" data-dx-clear>${dxEsc(c.clear)}</button>
+    </div>`;
+    return;
+  }
+
+  const title = tr(item.title);
+  const linked = Boolean(item.url);
+  const action = linked
+    ? `<a class="dx-btn dx-btn--doc" href="${dxEsc(item.url)}" target="_blank" rel="noopener noreferrer">${dxEsc(c.viewDocument)} ↗</a>`
+    : `<button type="button" class="dx-btn dx-btn--doc" disabled aria-disabled="true">${dxEsc(c.viewDocument)}</button><p class="dx-pending">${dxEsc(tr("Documento por publicar"))}</p>`;
+  const row = (label, value) =>
+    `<div class="dx-row"><dt>${dxEsc(label)}</dt><dd>${dxEsc(dxValue(value) || c.undocumented)}</dd></div>`;
+
+  host.innerHTML = `<article class="dx-paper${animate ? " is-opening" : ""}" aria-labelledby="dx-sheet-title">
+    <header class="dx-tab"><span class="dx-tab-code">${dxCode(index)}</span><span class="dx-tab-cat">${dxEsc(tr(item.label))}</span></header>
+    <span class="dx-corner" aria-hidden="true"></span>
+    <span class="dx-clip" aria-hidden="true"></span>
+    <div class="dx-formhead">
+      <span class="dx-formtitle">${dxEsc(c.formTitle)}</span>
+      <span class="dx-barcode" aria-hidden="true"></span>
+      <span class="dx-formno">Nº ${dxPad(index + 1)}</span>
+    </div>
+    <span class="dx-stamp${linked ? "" : " is-pending"}" aria-hidden="true">${dxEsc(linked ? c.stampLinked : c.stampPending)}</span>
+    <p class="dx-kicker">${dxEsc(tr(item.label))} · ${dxEsc(item.year)}</p>
+    <h3 id="dx-sheet-title">${dxEsc(title)}</h3>
+    <figure class="dx-photo${missingDocumentPreviews.has(index) ? " has-no-preview" : ""}">
+      <img src="${dxEsc(item.image)}" alt="${dxEsc(c.previewAlt(title))}" loading="lazy" decoding="async">
+      <span class="dx-photo-empty" aria-hidden="true">${dxEsc(c.previewMissing)}</span>
+      <figcaption>${dxEsc(item.format)}</figcaption>
+    </figure>
+    <p class="dx-body">${dxEsc(tr(item.description))}</p>
+    <dl class="dx-form">
+      ${row(c.project, item.project)}
+      ${row(c.format, item.format)}
+      ${row(c.year, item.year)}
+      ${row(c.languages, item.languages)}
+    </dl>
+    <div class="dx-actions">
+      ${action}
+    </div>
+  </article>`;
+
+  const image = host.querySelector(".dx-photo img");
+  if (image) {
+    const markMissing = () => {
+      image.closest(".dx-photo")?.classList.add("has-no-preview");
+      if (!missingDocumentPreviews.has(index)) {
+        missingDocumentPreviews.add(index);
+        if (selectedDocumentIndex === index) renderDocumentAnalysis();
+      }
+    };
     image.addEventListener("error", markMissing, { once: true });
     if (image.complete && !image.naturalWidth) markMissing();
-    image.addEventListener("load", scheduleDocumentRouteDraw, { once: true });
-  });
-
-  onAll(".document-room", "click", (event) => {
-    if (event.target.closest("button")) return;
-    const room = event.currentTarget;
-    openDocumentModal(documents[Number(room.dataset.documentCard)]);
-  }, target);
-  onAll("[data-document-open]", "click", (event) => {
-    const button = event.currentTarget;
-    openDocumentModal(documents[Number(button.dataset.documentOpen)]);
-  }, target);
-
-  documentRouteObserver?.disconnect();
-  if ("ResizeObserver" in window) {
-    documentRouteObserver = new ResizeObserver(scheduleDocumentRouteDraw);
-    target.querySelectorAll(".documents-zone, .documents-room-grid, .document-room")
-      .forEach((item) => documentRouteObserver.observe(item));
   }
-  scheduleDocumentRouteDraw();
-  setupMobileScrollHover();
+}
+
+function renderDocumentAnalysis() {
+  const host = $("#dx-analysis");
+  if (!host) return;
+  const c = dxText();
+  const index = selectedDocumentIndex;
+  const item = documents[index];
+  const head = `<header class="dx-panel-head">
+    <span class="dx-panel-no" aria-hidden="true">03</span>
+    <h3>${dxEsc(c.analysisTitle)}</h3>
+  </header>`;
+
+  if (!item) {
+    host.innerHTML = `${head}<div class="dx-empty dx-empty--soft"><p>${dxEsc(c.emptyAnalysis)}</p></div>`;
+    return;
+  }
+
+  const row = (label, value, muted) =>
+    `<div class="dx-row"><dt>${dxEsc(label)}</dt><dd${muted ? ' class="is-muted"' : ""}>${dxEsc(value || c.undocumented)}</dd></div>`;
+  const status = item.url
+    ? `<span class="dx-chip dx-chip--ok">↗ ${dxEsc(c.linked)}</span>`
+    : `<span class="dx-chip">○ ${dxEsc(tr("Documento por publicar"))}</span>`;
+  const extra = DOCUMENT_ANALYSIS_FIELDS
+    .map((key) => ({ key, value: dxValue(item[key]) }))
+    .filter((entry) => entry.value);
+  const analysisRows = extra.length
+    ? extra.map((entry) => row(c.fields[entry.key], entry.value)).join("")
+    : row(c.analysis, c.undocumented, true);
+  const remarks = [];
+
+  host.innerHTML = `${head}
+    <dl class="dx-rows">
+      ${row(c.code, dxCode(index))}
+      ${row(c.category, dxValue(item.label))}
+      ${row(c.project, dxValue(item.project))}
+      ${row(c.format, item.format)}
+      ${row(c.year, item.year)}
+      ${row(c.languages, item.languages)}
+      <div class="dx-row"><dt>${dxEsc(c.status)}</dt><dd>${status}</dd></div>
+    </dl>
+    <p class="dx-subhead">${dxEsc(c.analysis)}</p>
+    <dl class="dx-rows">${analysisRows}</dl>
+    ${remarks.length ? `<div class="dx-obs"><p class="dx-obs-title">${dxEsc(c.observations)}</p><ul>${remarks.map((text) => `<li>${dxEsc(text)}</li>`).join("")}</ul></div>` : ""}`;
 }
 
 function setupDocumentFilters() {
+  if (setupDocumentFilters.bound) return;
+  setupDocumentFilters.bound = true;
   const filters = [...document.querySelectorAll("[data-document-filter]")];
-  filters.forEach((button) => {
-    const active = button.dataset.documentFilter === activeDocumentFilter;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  onAll("[data-document-filter]", "click", (event) => {
-    const button = event.currentTarget;
-    activeDocumentFilter = button.dataset.documentFilter;
-    filters.forEach((item) => {
-      const active = item === button;
-      item.classList.toggle("is-active", active);
-      item.setAttribute("aria-pressed", String(active));
+  const search = $("#documents-search");
+  const clear = $("#documents-clear");
+  const archive = $("#documents-grid");
+
+  const syncButtons = () =>
+    filters.forEach((button) => {
+      const active = button.dataset.documentFilter === activeDocumentFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
-    renderDocuments();
+  syncButtons();
+
+  filters.forEach((button) =>
+    button.addEventListener("click", () => {
+      activeDocumentFilter = button.dataset.documentFilter;
+      syncButtons();
+      renderDocuments({ announce: true });
+    }),
+  );
+  search?.addEventListener("input", () => {
+    documentQuery = search.value;
+    renderDocuments({ announce: true });
+  });
+  clear?.addEventListener("click", () => {
+    activeDocumentFilter = "all";
+    documentQuery = "";
+    if (search) search.value = "";
+    syncButtons();
+    renderDocuments({ announce: true });
+    search?.focus();
+  });
+  archive?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-dx-clear]")) {
+      clear?.click();
+    }
   });
 }
 
-// 15. EXPERIENCIA: tarjetas de trayectoria y ventanas de detalle.
-function renderExperiences() {
-  const target = $("#experience-list");
-  if (!target) return;
-
-  target.innerHTML = experiences
-    .map(
-      (experience, index) =>
-        `
-        <div class="experience-card-wrapper" data-experience="${index}">
-          <article class="experience-card" data-experience-card="${index}">
-            <div class="experience-card-image">
-              <img src="${experience.image}" alt="${tr(experience.title)}">
-            </div>
-            <div class="experience-card-body">
-              <span class="experience-card-index">0${index + 1}</span>
-              <h3 class="experience-card-title">${tr(experience.title)}</h3>
-              <span class="experience-card-org">${experience.organization}</span>
-              <footer class="experience-card-footer">
-                <time>${experience.date}</time>
-                <span class="experience-open-link">${tr("Ver experiencia")} ↗</span>
-              </footer>
-            </div>
-          </article>
-        </div>
-        `
-    )
-    .join("");
-
-  const handleOpenExperience = (index) => {
-    const experience = experiences[index];
-    if (!experience) return;
-
-    const areas = experience.areas
-      ? `<h3>${tr("Principales áreas trabajadas")}</h3><ul class="experience-modal-list">${tr(
-          experience.areas
-        )
-          .map((area) => `<li>${area}</li>`)
-          .join("")}</ul>`
-      : "";
-    const learnedPoints = experience.learnedPoints
-      ? `<ul class="experience-modal-list experience-learned-list">${tr(
-          experience.learnedPoints
-        )
-          .map((point) => `<li>${point}</li>`)
-          .join("")}</ul>`
-      : "";
-
-    openModal(
-      `<img class="experience-modal-image" src="${experience.image}" alt="">
-       <p class="eyebrow">${experience.organization} · ${experience.date}</p>
-       <h2 id="modal-title">${tr(experience.title)}</h2>
-       <h3>${tr("Qué hice")}</h3>
-       <p class="modal-lede">${tr(experience.description)}</p>
-       ${areas}
-       <h3>${tr("Qué aprendí")}</h3>
-       <p class="modal-lede">${tr(experience.learned)}</p>
-       ${learnedPoints}`
-    );
-  };
-
-  onAll("[data-experience-card]", "click", (event) => {
-    const card = event.currentTarget;
-    handleOpenExperience(Number(card.dataset.experienceCard));
-  });
-}
-
-// 16. MOVIMIENTO AL DESPLAZAR: observadores, estadísticas y timeline.
+// 15. MOVIMIENTO AL DESPLAZAR: observadores y estadísticas.
 function setupScrollAnimations() {
-  setupTimelineProgress();
   setupMobileScrollHover();
   const statsTarget = $("#about-stats");
   if (statsTarget && "IntersectionObserver" in window) {
@@ -2463,27 +2613,10 @@ function setupScrollAnimations() {
   } else {
     aboutRevealItems.forEach((item) => item.classList.add("is-visible"));
   }
-  if (!("IntersectionObserver" in window)) return;
 
-  const experienceWrappers = document.querySelectorAll(".experience-card-wrapper");
-  if (experienceWrappers.length > 0) {
-    const expObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-          }
-        });
-      },
-      {
-        threshold: 0.2,
-      }
-    );
-    experienceWrappers.forEach((wrapper) => expObserver.observe(wrapper));
-  }
 }
 
-// 17. TARJETAS TÁCTILES: activa feedback visual en móvil.
+// 16. TARJETAS TÁCTILES: activa feedback visual en móvil.
 function setupMobileScrollHover() {
   setupMobileScrollHover.observer?.disconnect();
 
@@ -2495,7 +2628,7 @@ function setupMobileScrollHover() {
   }
 
   const cards = document.querySelectorAll(
-    ".project-card:not(.game-box-card), .game-box-card .gbc-stage, .document-card, .award-card, .experience-card",
+    ".crt-unit, .document-card",
   );
   if (!cards.length) return;
 
@@ -2515,69 +2648,7 @@ function setupMobileScrollHover() {
   setupMobileScrollHover.observer = observer;
 }
 
-// 18. TIMELINE: calcula y anima el progreso de lectura.
-function setupTimelineProgress() {
-  const state = setupTimelineProgress.state || (setupTimelineProgress.state = {
-    current: null,
-    target: 0,
-    frame: 0,
-    measureFrame: 0,
-  });
-
-  const animateProgress = () => {
-    state.frame = 0;
-    const list = $("#experience-list");
-    if (!list) return;
-
-    const difference = state.target - state.current;
-    state.current = Math.abs(difference) < 0.08
-      ? state.target
-      : state.current + difference * 0.16;
-    list.style.setProperty("--timeline-progress", `${state.current}%`);
-
-    if (state.current !== state.target) {
-      state.frame = window.requestAnimationFrame(animateProgress);
-    }
-  };
-
-  const updateTarget = () => {
-    const list = $("#experience-list");
-    if (!list) return;
-
-    const { top, height } = list.getBoundingClientRect();
-    if (!height) return;
-
-    const readingLine = window.innerHeight * 0.72;
-    state.target = Math.max(0, Math.min(100, ((readingLine - top) / height) * 100));
-    const reducedMotion = false /* animaciones siempre activas, aunque el sistema pida reducir movimiento */;
-
-    if (state.current === null || reducedMotion) {
-      state.current = state.target;
-      list.style.setProperty("--timeline-progress", `${state.current}%`);
-      return;
-    }
-
-    if (!state.frame) {
-      state.frame = window.requestAnimationFrame(animateProgress);
-    }
-  };
-
-  if (!state.onScroll) {
-    state.onScroll = () => {
-      if (state.measureFrame) return;
-      state.measureFrame = window.requestAnimationFrame(() => {
-        state.measureFrame = 0;
-        updateTarget();
-      });
-    };
-    window.addEventListener("scroll", state.onScroll, { passive: true });
-    window.addEventListener("resize", state.onScroll);
-  }
-
-  updateTarget();
-}
-
-// 19. SOBRE MÍ: selector de enfoque y contadores.
+// 17. SOBRE MÍ: selector de enfoque y contadores.
 const aboutState = {
   focus: MASCOTS[savedMascotFocus] ? savedMascotFocus : "narrative",
   bound: false,
@@ -2665,6 +2736,9 @@ function renderAboutCharacter() {
           data-focus="${focus.id}"
           style="--focus-accent:${focus.accent};--focus-soft:${focus.soft}"
         >
+          <span class="cs-focus-mascot" aria-hidden="true">
+            <img src="${MASCOTS[focus.id]?.still || ""}" alt="" width="64" height="64" draggable="false" decoding="async" />
+          </span>
           <span class="cs-focus-icon" aria-hidden="true">${aboutFocusIcons[focus.icon] || ""}</span>
           <span class="cs-focus-name">${tr(focus.name)}</span>
         </button>`,
@@ -2704,6 +2778,18 @@ function renderAboutCharacter() {
   setAboutFocus(aboutState.focus, { initial: true });
 }
 
+// Mascotas de las tarjetas de enfoque: la activa (o la que tiene el ratón encima) se anima; el resto queda estática.
+function syncFocusMascots(hoverButton = null) {
+  document.querySelectorAll(".cs-focus-btn").forEach((button) => {
+    const img = button.querySelector(".cs-focus-mascot img");
+    const mascot = MASCOTS[button.dataset.focus];
+    if (!img || !mascot) return;
+    const animated = button.getAttribute("aria-checked") === "true" || button === hoverButton;
+    const wanted = animated ? mascot.idle : mascot.still;
+    if (img.getAttribute("src") !== wanted) img.setAttribute("src", wanted);
+  });
+}
+
 function setAboutFocus(id, options = {}) {
   const focus = getAboutFocus(id);
   aboutState.focus = focus.id;
@@ -2718,6 +2804,7 @@ function setAboutFocus(id, options = {}) {
     button.setAttribute("aria-checked", String(isActive));
     button.tabIndex = isActive ? 0 : -1;
   });
+  syncFocusMascots();
 
   const description = $("#about-focus-desc");
   if (description) {
@@ -2796,6 +2883,17 @@ function setupAboutCharacter() {
     setAboutFocus(button.dataset.focus);
   });
 
+  focusTarget.addEventListener("pointerover", (event) => {
+    const button = event.target.closest(".cs-focus-btn");
+    if (button) syncFocusMascots(button);
+  });
+  focusTarget.addEventListener("pointerleave", () => syncFocusMascots());
+  focusTarget.addEventListener("focusin", (event) => {
+    const button = event.target.closest(".cs-focus-btn");
+    if (button) syncFocusMascots(button);
+  });
+  focusTarget.addEventListener("focusout", () => syncFocusMascots());
+
   focusTarget.addEventListener("keydown", (event) => {
     const buttons = [...focusTarget.querySelectorAll(".cs-focus-btn")];
     if (!buttons.length) return;
@@ -2866,7 +2964,7 @@ function setupAboutCharacter() {
   });
 }
 
-// 20. TRADUCCIÓN: aplica textos, metadatos y atributos accesibles.
+// 18. TRADUCCIÓN: aplica textos, metadatos y atributos accesibles.
 const gameCopy = {
   score: { es: "Puntos de Rebote", en: "Bounce points" },
   freeze: { es: "⏸️ Congelar física", en: "⏸️ Freeze physics" },
@@ -2952,7 +3050,6 @@ function applyStaticLanguage() {
   set("#documents .eyebrow", c.documents.eyebrow);
   set("#documents h2", c.documents.title);
   set("#documents .section-intro > p", c.documents.intro);
-  set(".documents-toolbar-label", c.documents.archive);
   set(".documents-definition", c.documents.definition);
   document.querySelectorAll("[data-document-filter]").forEach((button) => {
     const key = button.dataset.documentFilter;
@@ -2990,12 +3087,10 @@ function applyStaticLanguage() {
   document.querySelectorAll(".physics-item").forEach((item, index) => {
     if (physicsAlt[index]) item.setAttribute("alt", physicsAlt[index]);
   });
-  $(".documents-stats")?.setAttribute("aria-label", english ? "Level map summary" : "Resumen del mapa");
-  $(".documents-stats span:nth-child(1) small")?.replaceChildren(document.createTextNode(english ? "rooms" : "salas"));
-  $(".documents-stats span:nth-child(2) small")?.replaceChildren(document.createTextNode(english ? "floor" : "nivel"));
+  $(".documents-stats")?.setAttribute("aria-label", english ? "Archive summary" : "Resumen del archivo");
+  $(".documents-stats span:nth-child(1) small")?.replaceChildren(document.createTextNode(english ? "files" : "expedientes"));
+  $(".documents-stats span:nth-child(2) small")?.replaceChildren(document.createTextNode(english ? "archive" : "archivo"));
   $(".documents-stats span:nth-child(3) small")?.replaceChildren(document.createTextNode(english ? "languages" : "idiomas"));
-  $(".documents-toolbar")?.setAttribute("aria-label", english ? "Map gates" : "Puertas del mapa");
-  $(".document-filters")?.setAttribute("aria-label", english ? "Map gates" : "Puertas del mapa");
   const closeButton = $("#modal-close");
   if (closeButton)
     closeButton.setAttribute(
@@ -3010,7 +3105,7 @@ function applyStaticLanguage() {
     );
 }
 
-// 21. MODALES: selectores compartidos y apertura/cierre.
+// 19. MODALES: selectores compartidos y apertura/cierre.
 const $ = (selector) => document.querySelector(selector);
 
 const modalBackdrop = $("#modal-backdrop");
@@ -3087,7 +3182,7 @@ function openModal(content) {
   $("#modal-close").focus();
 }
 
-// 22. RENDER — HABILIDADES: árbol de ramas, nodos con nivel e inventario de herramientas.
+// 20. RENDER — HABILIDADES: alforja de equipo con pestañas, loadouts, ranuras e inspector.
 const SKILL_BUILDS = [
   {
     id: "prototype", icon: "⚡",
@@ -3117,209 +3212,662 @@ const SKILL_BUILDS = [
 
 const skillBuildToolId = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/gi, "-");
 
-function applySkillBuild(target, buildId = "") {
-  const build = SKILL_BUILDS.find((item) => item.id === buildId) || null;
-  target.querySelectorAll("[data-skill], [data-tool]").forEach((element) => {
-    const isSkill = element.dataset.skill != null;
-    const key = isSkill ? element.dataset.skill : element.dataset.tool;
-    const included = build && (isSkill ? build.skills.includes(key) : build.tools.includes(key));
-    element.classList.toggle("is-synergy", Boolean(included));
-    element.classList.toggle("is-dimmed", Boolean(build && !included));
-    if (isSkill) {
-      const sequence = build ? build.skills.indexOf(key) : -1;
-      if (sequence >= 0) element.style.setProperty("--build-index", sequence);
-      else element.style.removeProperty("--build-index");
-    }
-  });
-  target.querySelectorAll(".st-build-btn").forEach((button) => {
-    const active = button.dataset.build === buildId;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  const banner = target.querySelector(".st-build-banner");
-  if (!banner) return;
-  if (!build) { banner.hidden = true; banner.innerHTML = ""; return; }
-  const chips = [...build.skills.map((key) => target.querySelector(`[data-skill="${key}"] .st-name`)?.textContent), ...(build.chipTools || [])].filter(Boolean);
-  banner.hidden = false;
-  banner.innerHTML = `<div class="st-build-banner-copy"><strong>${build.icon} ${tr(build.title)}</strong><p>${tr(build.text)}</p></div><div class="st-build-chips" aria-label="${language === "en" ? "Connected elements" : "Elementos conectados"}">${chips.map((chip) => `<span>${chip}</span>`).join("")}</div>`;
+/* Interfaz de la alforja (ES / EN) */
+const BAG_UI = {
+  es: {
+    hudTitle: "Alforja de equipo",
+    hudSub: "El diseño como base; IA, programación y arte como equipo combinable.",
+    all: "Todo", core: "BASE",
+    kindCore: "Rama principal", kindSupport: "Rama complementaria", kindTool: "Herramienta",
+    loadouts: "LOADOUTS", clear: "Limpiar todo", prev: "Conjuntos equipados",
+    skillsWord: "habilidades", toolsWord: "herramientas", equipped: "Equipado", total: "Total",
+    toolsLabel: "BOLSILLO · HERRAMIENTAS", level: "Nivel",
+    example: "Cómo lo aplico", related: "Herramientas de la rama", removeCard: "Quitar ficha", showEquipped: "Mostrar todo lo equipado",
+    empty: "Selecciona una habilidad o una herramienta para ver su ficha.",
+    toolText: (b) => `Herramienta de apoyo de la rama «${b}». La uso para pasar de la idea a algo que se pueda probar.`,
+    inBuilds: "Aparece en estos loadouts", close: "Limpiar ventana",
+    levels: ["", "Iniciación", "Aprendiz", "Competente", "Avanzado", "Dominio"],
+    hint: "Elige un conjunto · E muestra su equipo y otra vez limpia las fichas · Esc limpia la ventana activa.",
+    tabs: "Categorías de la alforja", slots: "Habilidades",
+  },
+  en: {
+    hudTitle: "Equipment pouch",
+    hudSub: "Design as the base; AI, programming and art as combinable gear.",
+    all: "All", core: "CORE",
+    kindCore: "Core branch", kindSupport: "Supporting branch", kindTool: "Tool",
+    loadouts: "LOADOUTS", clear: "Clear all", prev: "Equipped sets",
+    skillsWord: "skills", toolsWord: "tools", equipped: "Equipped", total: "Total",
+    toolsLabel: "POUCH · TOOLS", level: "Level",
+    example: "How I apply it", related: "Branch tools", removeCard: "Remove card", showEquipped: "Show all equipped items",
+    empty: "Select a skill or a tool to read its card.",
+    toolText: (b) => `Support tool from the “${b}” branch. I use it to turn an idea into something testable.`,
+    inBuilds: "Appears in these loadouts", close: "Clear window",
+    levels: ["", "Novice", "Apprentice", "Competent", "Advanced", "Mastery"],
+    hint: "Choose a loadout · E shows its gear; press it again to clear the cards · Esc clears the active window.",
+    tabs: "Pouch categories", slots: "Skills",
+  },
+};
+
+const BAG_LEVELS = [[5, 5, 5, 5, 5, 4, 4], [3, 4, 3, 3, 2], [4, 3, 3, 1], [4, 3, 3, 3]];
+const BAG_ACCENTS = ["#ff6b4a", "#b8d96b", "#7cc7ff", "#c9a8ff"];
+
+/* Ejemplo práctico por habilidad [es, en], en el mismo orden que `skills[c].items`. */
+const BAG_EXAMPLES = [
+  [
+    ["En Bugged Out estructuré los interrogatorios como un árbol de decisiones: cada respuesta cambia la presión sobre el sospechoso.", "In Bugged Out I structured interrogations as a decision tree: each answer shifts the pressure on the suspect."],
+    ["Dibujo el recorrido en un mapa cuadriculado, marco dónde empieza, descansa y se pone a prueba el jugador, y lo valido con un greybox.", "I sketch the route on a grid map, mark where the player starts, rests and is tested, and validate it with a greybox."],
+    ["Defino variables, estados y recursos en un esquema y compruebo la progresión con un prototipo antes de tocar el arte.", "I define variables, states and resources in a diagram and check the progression with a prototype before touching art."],
+    ["Diseño flujos de interfaz en Figma y los pruebo con alguien nuevo para ver en qué punto duda.", "I design interface flows in Figma and test them with someone new to see where they hesitate."],
+    ["Monto un greybox con las reglas mínimas en Unity o Unreal, lo hago probar y ajusto un valor cada vez.", "I build a greybox with the minimum rules in Unity or Unreal, get it tested and adjust one value at a time."],
+    ["Mantengo el GDD y los esquemas de sistemas para que programación y arte trabajen sobre la misma idea.", "I maintain the GDD and system diagrams so programming and art work from the same idea."],
+    ["Aplico objetivos, recompensas y progresión a experiencias que no son un juego, como los retos de un escape room.", "I apply goals, rewards and progression to experiences that are not games, such as escape room challenges."],
+  ],
+  [
+    ["Repaso con el equipo qué es una herramienta de IA y qué no, antes de meterla en una fase del proceso.", "I review with the team what an AI tool is and is not before bringing it into a stage of the process."],
+    ["Escribo prompts con contexto, formato y criterios de revisión para obtener resultados utilizables a la primera.", "I write prompts with context, format and review criteria to get usable results on the first try."],
+    ["Uso IA generativa para explorar variaciones y automatizar tareas repetitivas, siempre revisando el resultado.", "I use generative AI to explore variations and automate repetitive tasks, always reviewing the output."],
+    ["Clasifico y resumo resultados de playtests con IA y contrasto los patrones con lo que observé en directo.", "I classify and summarise playtest results with AI and cross-check the patterns with what I saw live."],
+    ["Comparo herramientas según la necesidad del proyecto y elijo la que encaja, no la más de moda.", "I compare tools against a project's needs and pick the one that fits, not the trendiest."],
+  ],
+  [
+    ["Programé en C# mecánicas y sistemas en Unity para convertir una regla del GDD en algo jugable.", "I program mechanics and systems in C# in Unity to turn a GDD rule into something playable."],
+    ["En Hotel Alighieri implementé con Blueprints la lógica de puzles y eventos de terror en Unreal.", "In Hotel Alighieri I implemented puzzle and horror event logic with Blueprints in Unreal."],
+    ["Este mismo portfolio está hecho con HTML, CSS y JavaScript: diseño y funcionalidad a la vez.", "This portfolio is built with HTML, CSS and JavaScript: design and functionality together."],
+    ["Estoy aprendiendo C++ con pequeños ejercicios para entender mejor cómo funciona el motor por dentro.", "I am learning C++ through small exercises to better understand how the engine works inside."],
+  ],
+  [
+    ["Hago sprites y pequeños objetos en Aseprite para dar identidad a un prototipo desde el primer día.", "I make sprites and small objects in Aseprite to give a prototype an identity from day one."],
+    ["Bocetos rápidos a lápiz para discutir una idea antes de llevarla a una versión limpia.", "Quick pencil sketches to discuss an idea before taking it to a clean version."],
+    ["Diseño mapas y niveles cuadriculados para organizar espacios, recorridos y elementos del escenario.", "I design grid-based maps and levels to organise spaces, routes and set elements."],
+    ["Dibujo esquemas y diagramas para explicar una mecánica al equipo sin escribir un párrafo.", "I draw diagrams to explain a mechanic to the team without writing a paragraph."],
+  ],
+];
+
+/* Iconos pixel de cada habilidad (mismo mapa que la versión anterior) */
+const BAG_PIXEL_ICONS = {
+  book: [".######.", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "########", ".######."],
+  map: ["#######.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#######.", "........"],
+  gear: ["..#..#..", ".######.", "########", "##....##", "##....##", "########", ".######.", "..#..#.."],
+  window: ["########", "#......#", "########", "#.#....#", "#.#.##.#", "#....#.#", "#......#", "########"],
+  flask: ["..####..", "...##...", "...##...", "..####..", ".######.", "########", "########", ".######."],
+  page: [".#####..", ".#...##.", ".#....#.", ".#.##.#.", ".#....#.", ".#.##.#.", ".#....#.", ".######."],
+  dice: ["########", "#......#", "#.#..#.#", "#......#", "#..##..#", "#......#", "#.#..#.#", "########"],
+  brain: [".##..##.", "#.####.#", "########", "#.#..#.#", "########", "#.####.#", ".#.##.#.", "..#..#.."],
+  chat: ["########", "#......#", "#.#.#.##", "#......#", "########", "..#.....", "...#....", "........"],
+  wand: ["......##", "....####", "...###.#", "..##..#.", ".##.....", "##......", "#.......", "........"],
+  chart: ["#.......", "#.....#.", "#...#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "########", "........"],
+  bolt: ["....###.", "...###..", "..###...", "#######.", "..###...", ".###....", ".##.....", "#......."],
+  code: ["...#.#..", "..#...#.", ".#.....#", "#.......", "#.......", ".#.....#", "..#...#.", "...#.#.."],
+  sprout: ["...##...", "..####..", "#..##..#", "###.##.#", ".##.###.", "..####..", "...##...", "...##..."],
+  grid: ["##..##..", "##..##..", "..##..##", "..##..##", "##..##..", "##..##..", "..##..##", "..##..##"],
+  pencil: ["......##", ".....###", "....###.", "...###..", "..###...", ".###....", "##......", "#......."],
+  eye: ["........", ".######.", "##....##", "#..##..#", "#..##..#", "##....##", ".######.", "........"],
+};
+const BAG_ICON_MAP = [
+  ["book", "map", "gear", "window", "flask", "page", "dice"],
+  ["brain", "chat", "wand", "chart", "bolt"],
+  ["code", "gear", "window", "sprout"],
+  ["grid", "pencil", "map", "eye"],
+];
+const bagPixel = (name) => {
+  let d = "";
+  BAG_PIXEL_ICONS[name].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "#") d += `M${x} ${y}h1v1h-1z`; }));
+  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+};
+
+/* Iconos de categoría (línea fina, estilo glifo Sheikah) */
+const BAG_CAT_ICONS = [
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>`,
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>`,
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>`,
+];
+
+const BAG_ALL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>`;
+
+/* Estado de la alforja (sobrevive al cambio de idioma) */
+const bagState = { tab: "all", build: "", hover: "", selections: {}, showingEquipped: false, bound: false };
+const bagMQ = window.matchMedia("(max-width: 900px)");
+
+function bagSkill(c, k) {
+  const skill = skills[c];
+  const item = skill.items[k];
+  const en = language === "en";
+  return {
+    c, k, skill, key: `${c}-${k}`,
+    name: tr(item[0]),
+    level: BAG_LEVELS[c][k],
+    desc: en ? (skillItemDescriptions[item[0]] || item[1]) : item[1],
+    example: BAG_EXAMPLES[c]?.[k]?.[en ? 1 : 0] || "",
+  };
 }
 
 function renderSkills() {
   const target = $("#skills-list");
   if (!target) return;
+  const U = BAG_UI[language === "en" ? "en" : "es"];
+  const totalSkills = skills.reduce((n, s) => n + s.items.length, 0);
+  const totalTools = skills.reduce((n, s) => n + s.tools.length, 0);
 
-  const isEnglish = language === "en";
-  const totalNodes = skills.reduce((total, skill) => total + skill.items.length, 0);
-  const accents = ["#d98b76", "#a49dd8", "#a3bf6c", "#cdb57a"];
-  const marks = ["DS", "AI", "{ }", "ART"];
-  const rootLabel = isEnglish ? "PLAYER SKILL TREE" : "ÁRBOL DE HABILIDADES";
-  const rootTitle = isEnglish ? "Skill map" : "Mapa de habilidades";
-  const branchWord = isEnglish ? "branches" : "ramas";
-  const nodeWord = isEnglish ? "nodes" : "nodos";
-  const invLabel = isEnglish ? "INVENTORY · TOOLS" : "INVENTARIO · HERRAMIENTAS";
-  const levelWord = isEnglish ? "level" : "nivel";
-  const hint = isEnglish
-    ? "Select a node to open its details. The dots show my level (1–5)."
-    : "Selecciona un nodo para ver su ficha. Los puntos indican mi nivel (1–5).";
+  const tabs = [
+    `<button type="button" class="bp-tab" role="tab" id="bp-tab-all" aria-controls="bp-branches" data-tab="all" aria-selected="${bagState.tab === "all"}" tabindex="${bagState.tab === "all" ? 0 : -1}">
+      <span class="bp-tab-ring">${BAG_ALL_ICON}</span><span class="bp-tab-label">${U.all}</span></button>`,
+    ...skills.map((s, c) => `
+      <button type="button" class="bp-tab" role="tab" id="bp-tab-${c}" aria-controls="bp-branch-${c}" data-tab="${c}" aria-selected="${bagState.tab === String(c)}" tabindex="${bagState.tab === String(c) ? 0 : -1}">
+        <span class="bp-tab-ring">${BAG_CAT_ICONS[c]}</span><span class="bp-tab-label">${tr(s.title)}</span>${c === 0 ? `<span class="bp-tab-core">${U.core}</span>` : ""}
+      </button>`),
+  ].join("");
 
-  const ICONS = {
-    book: [".######.", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "########", ".######."],
-    map: ["#######.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#######.", "........"],
-    gear: ["..#..#..", ".######.", "########", "##....##", "##....##", "########", ".######.", "..#..#.."],
-    window: ["########", "#......#", "########", "#.#....#", "#.#.##.#", "#....#.#", "#......#", "########"],
-    flask: ["..####..", "...##...", "...##...", "..####..", ".######.", "########", "########", ".######."],
-    page: [".#####..", ".#...##.", ".#....#.", ".#.##.#.", ".#....#.", ".#.##.#.", ".#....#.", ".######."],
-    dice: ["########", "#......#", "#.#..#.#", "#......#", "#..##..#", "#......#", "#.#..#.#", "########"],
-    brain: [".##..##.", "#.####.#", "########", "#.#..#.#", "########", "#.####.#", ".#.##.#.", "..#..#.."],
-    chat: ["########", "#......#", "#.#.#.##", "#......#", "########", "..#.....", "...#....", "........"],
-    wand: ["......##", "....####", "...###.#", "..##..#.", ".##.....", "##......", "#.......", "........"],
-    chart: ["#.......", "#.....#.", "#...#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "########", "........"],
-    bolt: ["....###.", "...###..", "..###...", "#######.", "..###...", ".###....", ".##.....", "#......."],
-    code: ["...#.#..", "..#...#.", ".#.....#", "#.......", "#.......", ".#.....#", "..#...#.", "...#.#.."],
-    sprout: ["...##...", "..####..", "#..##..#", "###.##.#", ".##.###.", "..####..", "...##...", "...##..."],
-    grid: ["##..##..", "##..##..", "..##..##", "..##..##", "##..##..", "##..##..", "..##..##", "..##..##"],
-    pencil: ["......##", ".....###", "....###.", "...###..", "..###...", ".###....", "##......", "#......."],
-    eye: ["........", ".######.", "##....##", "#..##..#", "#..##..#", "##....##", ".######.", "........"],
-  };
-  const pixel = (name) => {
-    let d = "";
-    ICONS[name].forEach((row, y) =>
-      [...row].forEach((c, x) => {
-        if (c === "#") d += `M${x} ${y}h1v1h-1z`;
-      }),
-    );
-    return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
-  };
-  const iconMap = [
-    ["book", "map", "gear", "window", "flask", "page", "dice"],
-    ["brain", "chat", "wand", "chart", "bolt"],
-    ["code", "gear", "window", "sprout"],
-    ["grid", "pencil", "map", "eye"],
-  ];
-  /* Nivel de cada nodo (1-5). Ajusta estos números a tu gusto. */
-  const levels = [[5, 5, 5, 5, 5, 4, 4], [3, 4, 3, 3, 2], [4, 3, 3, 1], [4, 3, 3, 3]];
+  const loadouts = SKILL_BUILDS.map((b) =>
+    `<button type="button" class="bp-loadout" data-build="${b.id}" aria-pressed="false"><span class="bp-loadout-icon" aria-hidden="true">${b.icon}</span><span>${tr(b.title)}</span></button>`
+  ).join("");
 
-  target.classList.add("skills-tree");
-  target.innerHTML = `
-    <div class="st-tree">
-      <div class="st-root" role="group" aria-label="${rootLabel}: ${skills.length} ${branchWord}, ${totalNodes} ${nodeWord}">
-        <span class="st-root-orb">PABLO</span>
-        <div class="st-root-copy"><small>${rootLabel}</small><b>${rootTitle}</b></div>
-        <span class="st-root-count"><b>${skills.length}</b> ${branchWord} · <b>${totalNodes}</b> ${nodeWord}</span>
-      </div>
-      <div class="st-builds" role="group" aria-label="${isEnglish ? "Work builds carousel" : "Carrusel de builds de trabajo"}">
-        <span class="st-builds-label">BUILDS / LOADOUTS</span>
-        <button type="button" class="st-build-arrow st-build-prev" aria-label="${isEnglish ? "Previous build" : "Build anterior"}">‹</button>
-        <div class="st-build-viewport">
-          <div class="st-build-track">
-            ${SKILL_BUILDS.map((build) => `<button type="button" class="st-build-btn" data-build="${build.id}" aria-pressed="false"><span aria-hidden="true">${build.icon}</span>${tr(build.title)}</button>`).join("")}
+  const branches = skills.map((skill, c) => {
+    const slots = skill.items.map((_, k) => {
+      const s = bagSkill(c, k);
+      const diamonds = [1, 2, 3, 4, 5].map((n) => `<i${n <= s.level ? ' class="on"' : ""}></i>`).join("");
+      return `
+        <li class="bp-slot-item">
+          <button type="button" class="bp-slot" data-skill="${s.key}" aria-pressed="false" tabindex="-1"
+            aria-label="${s.name}, ${U.level} ${s.level}/5, ${tr(skill.title)}">
+            <span class="bp-slot-icon">${bagPixel(BAG_ICON_MAP[c][k])}</span>
+            <span class="bp-slot-name">${s.name}</span>
+            <span class="bp-level" aria-hidden="true">${diamonds}</span>
+          </button>
+          <button type="button" class="bp-equipped-reveal" data-show-equipped hidden aria-label="${U.showEquipped}" title="${U.showEquipped}">E</button>
+        </li>`;
+    }).join("");
+
+    const tools = skill.tools.map((tool) => `
+      <span class="bp-tool-item">
+        <button type="button" class="bp-tool" data-tool="${skillBuildToolId(tool.name)}" data-branch="${c}" aria-pressed="false"
+          title="${tr(tool.name)}" aria-label="${tr(tool.name)}">
+          <img src="${tool.image}" alt="">
+        </button>
+        <button type="button" class="bp-equipped-reveal" data-show-equipped hidden aria-label="${U.showEquipped}" title="${U.showEquipped}">E</button>
+      </span>`).join("");
+
+    return `
+      <section class="bp-branch${c === 0 ? " is-core" : ""}" id="bp-branch-${c}" role="tabpanel" aria-labelledby="bp-tab-${c}" data-branch="${c}" style="--c:${BAG_ACCENTS[c]}" aria-label="${tr(skill.title)}">
+        <header class="bp-branch-head">
+          <span class="bp-branch-icon">${BAG_CAT_ICONS[c]}</span>
+          <div>
+            <p class="bp-branch-kind">${c === 0 ? U.kindCore : U.kindSupport}</p>
+            <h3>${tr(skill.title)}</h3>
           </div>
+          <span class="bp-branch-count">${skill.items.length} ${U.skillsWord} · ${skill.tools.length} ${U.toolsWord}</span>
+        </header>
+        <p class="bp-branch-desc">${tr(skill.description)}</p>
+        <div class="bp-rule" aria-hidden="true"><i></i></div>
+        <ul class="bp-slots" role="group" aria-label="${U.slots} · ${tr(skill.title)}">${slots}</ul>
+        <div class="bp-tools">
+          <div class="bp-tools-label"><span>${U.toolsLabel}</span><b>${skill.tools.length}</b></div>
+          <div class="bp-tool-row">${tools}</div>
         </div>
-        <button type="button" class="st-build-arrow st-build-next" aria-label="${isEnglish ? "Next build" : "Build siguiente"}">›</button>
-        <button type="button" class="st-build-clear" aria-label="${isEnglish ? "Show all skills" : "Ver todas las habilidades"}">×</button>
-      </div>
-      <div class="st-build-banner" hidden aria-live="polite"></div>
-      <div class="st-trunk" aria-hidden="true"></div>
-      <div class="st-branches">
-        ${skills
-          .map((skill, c) => {
-            const accent = accents[c % accents.length];
-            return `
-        <article class="st-branch" style="--c:${accent}">
-          <figure class="st-art"><img class="st-art-img" src="${skill.image}" alt=""></figure>
-          <header class="st-head">
-            <span class="st-shield" aria-hidden="true">${marks[c % marks.length]}</span>
-            <div class="st-head-copy">
-              <p class="st-tag">${tr(skill.label)}</p>
-              <h3>${tr(skill.title)}</h3>
-            </div>
-          </header>
-          <p class="st-desc">${tr(skill.description)}</p>
-          <ul class="st-nodes">
-            ${skill.items
-              .map((item, k) => {
-                const lvl = levels[c][k];
-                return `
-            <li>
-              <button type="button" class="st-node" data-skill="${c}-${k}" aria-label="${tr(item[0])}, ${levelWord} ${lvl}/5">
-                <span class="st-ico">${pixel(iconMap[c][k])}</span>
-                <span class="st-name">${tr(item[0])}</span>
-                <span class="st-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i${n <= lvl ? ' class="on"' : ""}></i>`).join("")}</span>
-              </button>
-            </li>`;
-              })
-              .join("")}
-          </ul>
-          <div class="st-inv">
-            <div class="st-inv-head"><span>${invLabel}</span><span aria-label="${skill.tools.length} ${isEnglish ? "tools" : "herramientas"}">${skill.tools.length}</span></div>
-            <div class="st-slots">
-              ${skill.tools
-                .map(
-                  (tool) =>
-                    `<span class="tool-icon st-slot" role="img" data-tool="${skillBuildToolId(tool.name)}" data-tooltip="${tr(tool.name)}" title="${tr(tool.name)}" tabindex="0" aria-label="${tr(tool.name)}"><img src="${tool.image}" alt=""></span>`,
-                )
-                .join("")}
-            </div>
-          </div>
-        </article>`;
-          })
-          .join("")}
-      </div>
-      <p class="st-hint">${hint}</p>
-    </div>
-  `;
+        <aside class="bp-inspector" data-branch="${c}" aria-label="${U.hudTitle} · ${tr(skill.title)}">
+          <button type="button" class="bp-inspector-close" aria-label="${U.close}">×</button>
+          <div class="bp-inspector-body" aria-live="polite"></div>
+        </aside>
+      </section>`;
+  }).join("");
 
-  target.querySelectorAll(".st-art-img").forEach((image) => {
-    const art = image.closest(".st-art");
-    const hide = () => art?.classList.add("is-missing");
-    image.addEventListener("error", hide, { once: true });
-    if (image.complete && !image.naturalWidth) hide();
-  });
+  target.innerHTML = `
+    <div class="bp">
+      <div class="bp-hud">
+        <div class="bp-hud-title"><b>${U.hudTitle}</b><span>${U.hudSub}</span></div>
+        <p class="bp-hud-count" aria-live="polite"></p>
+      </div>
+      <div class="bp-tabs" role="tablist" aria-label="${U.tabs}">${tabs}</div>
+      <div class="bp-loadouts" role="group" aria-label="${U.prev}">
+        <span class="bp-loadouts-label">${U.loadouts}</span>
+        <div class="bp-loadout-list">${loadouts}</div>
+        <button type="button" class="bp-clear" disabled>${U.clear}</button>
+      </div>
+      <div class="bp-summary" hidden aria-live="polite"></div>
+      <div class="bp-body">
+        <div class="bp-branches" id="bp-branches">${branches}</div>
+      </div>
+      <p class="bp-hint">${U.hint}</p>
+    </div>`;
 
-  target.querySelectorAll(".tool-icon img").forEach((image) => {
-    const icon = image.closest(".tool-icon");
-    const showFallback = () => {
-      if (!icon || icon.classList.contains("is-missing")) return;
-      const label = (icon.dataset.tooltip || "APP")
-        .replace(/[^a-z0-9]/gi, "")
-        .slice(0, 3)
-        .toUpperCase();
-      icon.classList.add("is-missing");
-      image.remove();
-      icon.append(document.createTextNode(label || "APP"));
+  /* Si falla una imagen de herramienta, se muestran las iniciales */
+  target.querySelectorAll(".bp-tool img").forEach((img) => {
+    const btn = img.closest(".bp-tool");
+    const fallback = () => {
+      if (btn.dataset.missing) return;
+      btn.dataset.missing = "1";
+      img.remove();
+      btn.append((btn.title || "APP").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase());
     };
-    image.addEventListener("error", showFallback, { once: true });
-    if (image.complete && !image.naturalWidth) showFallback();
+    img.addEventListener("error", fallback, { once: true });
+    if (img.complete && !img.naturalWidth) fallback();
   });
 
-  const buildTrack = target.querySelector(".st-build-track");
-  const buildButtons = [...target.querySelectorAll(".st-build-btn")];
-  let buildSlide = 0;
-  const moveBuildSlide = (direction) => {
-    buildSlide = (buildSlide + direction + buildButtons.length) % buildButtons.length;
-    buildTrack?.style.setProperty("--build-slide", buildSlide);
-  };
-  target.querySelector(".st-build-prev")?.addEventListener("click", () => moveBuildSlide(-1));
-  target.querySelector(".st-build-next")?.addEventListener("click", () => moveBuildSlide(1));
+  bagBind(target);
+  bagPaintTabs(target);
+  bagPaintEquip(target);
+  bagPaintSelection(target);
+  bagPaintInspector(target);
+  bagInitRoving(target);
+}
 
-  buildButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      const current = target.querySelector(".st-build-btn.is-active")?.dataset.build;
-      applySkillBuild(target, current === button.dataset.build ? "" : button.dataset.build);
-    });
+/* ---------- Pintado ---------- */
+function bagEffectiveBuild() {
+  const id = bagState.hover || bagState.build;
+  return SKILL_BUILDS.find((b) => b.id === id) || null;
+}
+
+function bagBuildBranches(build) {
+  const branches = new Set();
+  build.skills.forEach((key) => branches.add(Number(key.split("-")[0])));
+  skills.forEach((skill, branch) => {
+    if (skill.tools.some((tool) => build.tools.includes(skillBuildToolId(tool.name)))) branches.add(branch);
   });
-  target.querySelector(".st-build-clear")?.addEventListener("click", () => applySkillBuild(target));
+  return branches;
+}
 
-  onAll("[data-skill]", "click", (event) => {
-    const button = event.currentTarget;
-    const [categoryIndex, itemIndex] = button.dataset.skill.split("-").map(Number);
-    const skill = skills[categoryIndex];
-    const item = skill.items[itemIndex];
-    openModal(
-      `<p class="eyebrow">${tr(skill.title)}</p><h2 id="modal-title">${tr(item[0])}</h2><p class="modal-lede">${language === "en" ? (skillItemDescriptions[item[0]] || item[1]) : item[1]}</p>`,
-    );
+function bagPaintTabs(root) {
+  const activeBuild = SKILL_BUILDS.find((build) => build.id === bagState.build) || null;
+  const availableBranches = activeBuild ? bagBuildBranches(activeBuild) : null;
+  root.querySelectorAll(".bp-tab").forEach((tab) => {
+    const isAll = tab.dataset.tab === "all";
+    const on = tab.dataset.tab === bagState.tab;
+    const available = isAll || !availableBranches || availableBranches.has(Number(tab.dataset.tab));
+    tab.disabled = !available;
+    tab.setAttribute("aria-disabled", String(!available));
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = available && on ? 0 : -1;
+  });
+  root.querySelectorAll(".bp-branch").forEach((branch) => {
+    const inLoadout = !availableBranches || availableBranches.has(Number(branch.dataset.branch));
+    const inTab = bagState.tab === "all" || branch.dataset.branch === bagState.tab;
+    branch.hidden = !inLoadout || !inTab;
+  });
+  root.querySelector(".bp-branches")?.classList.toggle("is-single", bagState.tab !== "all" || Boolean(availableBranches && availableBranches.size === 1));
+  bagPaintClearButton(root);
+}
+
+function bagSetTab(root, tab) {
+  const activeBuild = SKILL_BUILDS.find((build) => build.id === bagState.build) || null;
+  const availableBranches = activeBuild ? bagBuildBranches(activeBuild) : null;
+  const valid = tab === "all" || (Number.isInteger(Number(tab)) && Number(tab) >= 0 && Number(tab) < skills.length);
+  if (!valid || (availableBranches && tab !== "all" && !availableBranches.has(Number(tab)))) return;
+  bagState.tab = String(tab);
+  bagPaintTabs(root);
+  bagInitRoving(root);
+}
+
+function bagPaintEquip(root) {
+  const U = BAG_UI[language === "en" ? "en" : "es"];
+  const build = bagEffectiveBuild();
+  const active = SKILL_BUILDS.find((b) => b.id === bagState.build) || null;
+
+  root.querySelectorAll("[data-skill], [data-tool]").forEach((el) => {
+    const isSkill = el.dataset.skill != null;
+    const key = isSkill ? el.dataset.skill : el.dataset.tool;
+    const list = build ? (isSkill ? build.skills : build.tools) : [];
+    const idx = list.indexOf(key);
+    const included = idx >= 0;
+    el.classList.toggle("is-equipped", included);
+    el.classList.toggle("is-dimmed", Boolean(build) && !included);
+    const reveal = el.parentElement?.querySelector(".bp-equipped-reveal");
+    if (reveal) reveal.hidden = !included || !active || build.id !== active.id;
+    if (included) el.style.setProperty("--build-index", isSkill ? idx : idx + build.skills.length);
+    else el.style.removeProperty("--build-index");
+  });
+
+  root.querySelectorAll(".bp-loadout").forEach((btn) =>
+    btn.setAttribute("aria-pressed", String(btn.dataset.build === bagState.build)));
+  bagPaintClearButton(root);
+
+  const count = root.querySelector(".bp-hud-count");
+  if (count) {
+    const s = build ? build.skills.length : totalOf("skills");
+    const t = build ? build.tools.length : totalOf("tools");
+    count.classList.toggle("is-equipped", Boolean(build));
+    count.innerHTML = `${build ? U.equipped : U.total}: <b>${s}</b> ${U.skillsWord} · <b>${t}</b> ${U.toolsWord}`;
+  }
+
+  const summary = root.querySelector(".bp-summary");
+  if (summary) {
+    const shown = build || active;
+    if (!shown) { summary.hidden = true; summary.innerHTML = ""; return; }
+    const chips = [
+      ...shown.skills.map((key) => root.querySelector(`[data-skill="${key}"] .bp-slot-name`)?.firstChild?.textContent?.trim()),
+      ...(shown.chipTools || []),
+    ].filter(Boolean);
+    summary.hidden = false;
+    summary.innerHTML = `<strong>${shown.icon} ${tr(shown.title)}</strong><p>${tr(shown.text)}</p><div class="bp-summary-chips">${chips.map((c) => `<span>${c}</span>`).join("")}</div>`;
+  }
+
+  function totalOf(kind) {
+    return skills.reduce((n, s) => n + (kind === "skills" ? s.items.length : s.tools.length), 0);
+  }
+}
+
+function bagHasSelections() {
+  return Object.values(bagState.selections).some((items) => items.length);
+}
+
+function bagPaintClearButton(root) {
+  const clear = root.querySelector(".bp-clear");
+  if (clear) clear.disabled = !bagState.build && !bagHasSelections() && bagState.tab === "all";
+}
+
+function bagPaintSelection(root) {
+  root.querySelectorAll("[data-skill]").forEach((el) => {
+    const branch = el.dataset.skill.split("-")[0];
+    const selected = (bagState.selections[branch] || []).some((item) => item.type === "skill" && item.key === el.dataset.skill);
+    el.setAttribute("aria-pressed", String(selected));
+  });
+  root.querySelectorAll("[data-tool]").forEach((el) => {
+    const selected = (bagState.selections[el.dataset.branch] || []).some((item) => item.type === "tool" && item.id === el.dataset.tool);
+    el.setAttribute("aria-pressed", String(selected));
+  });
+  bagPaintClearButton(root);
+}
+
+function bagPaintInspector(root) {
+  const U = BAG_UI[language === "en" ? "en" : "es"];
+  root.querySelectorAll(".bp-inspector").forEach((panel) => {
+    const branch = Number(panel.dataset.branch);
+    const box = panel.querySelector(".bp-inspector-body");
+    const selections = bagState.selections[branch] || [];
+    if (!box) return;
+    if (!selections.length) {
+      box.innerHTML = `<p class="bp-empty">${U.empty}</p>`;
+      panel.style.removeProperty("--c");
+      return;
+    }
+
+    const skill = skills[branch];
+    panel.style.setProperty("--c", BAG_ACCENTS[branch]);
+    const divider = `<div class="bp-divider" aria-hidden="true"><i></i></div>`;
+    const relatedTools = skill.tools.map((tool) =>
+      `<button type="button" class="bp-chip" data-pick-tool="${skillBuildToolId(tool.name)}" data-branch="${branch}">${tr(tool.name)}</button>`).join("");
+    const cards = selections.map((selection) => {
+      if (selection.type === "skill") {
+        const k = Number(selection.key.split("-")[1]);
+        const item = bagSkill(branch, k);
+        const diamonds = [1, 2, 3, 4, 5].map((n) => `<i${n <= item.level ? ' class="on"' : ""}></i>`).join("");
+        return `
+          <article class="bp-i-card">
+            <button type="button" class="bp-i-remove" data-remove-type="skill" data-remove-key="${item.key}" aria-label="${U.removeCard}: ${item.name}">×</button>
+            <div class="bp-i-icon">${bagPixel(BAG_ICON_MAP[branch][k])}</div>
+            <p class="bp-i-kind">${branch === 0 ? U.kindCore : U.kindSupport} · ${tr(skill.title)}</p>
+            <h3 class="bp-i-title">${item.name}</h3>
+            ${divider}
+            <div class="bp-i-level"><span class="bp-level" aria-hidden="true">${diamonds}</span><span>${U.level} ${item.level}/5 · ${U.levels[item.level]}</span></div>
+            <p class="bp-i-text">${item.desc}</p>
+            ${item.example ? `<p class="bp-i-h">${U.example}</p><p class="bp-i-example">${item.example}</p>` : ""}
+            <p class="bp-i-h">${U.related}</p>
+            <div class="bp-chips">${relatedTools}</div>
+          </article>`;
+      }
+      const tool = skill.tools.find((item) => skillBuildToolId(item.name) === selection.id);
+      const inBuilds = SKILL_BUILDS.filter((build) => build.tools.includes(selection.id));
+      return `
+        <article class="bp-i-card">
+          <button type="button" class="bp-i-remove" data-remove-type="tool" data-remove-key="${selection.id}" aria-label="${U.removeCard}: ${tool ? tr(tool.name) : selection.id}">×</button>
+          <div class="bp-i-icon">${tool ? `<img src="${tool.image}" alt="">` : ""}</div>
+          <p class="bp-i-kind">${U.kindTool} · ${tr(skill.title)}</p>
+          <h3 class="bp-i-title">${tool ? tr(tool.name) : selection.id}</h3>
+          ${divider}
+          <p class="bp-i-text">${U.toolText(tr(skill.title))}</p>
+          ${inBuilds.length ? `<p class="bp-i-h">${U.inBuilds}</p><div class="bp-chips">${inBuilds.map((build) => `<button type="button" class="bp-chip" data-pick-build="${build.id}">${build.icon} ${tr(build.title)}</button>`).join("")}</div>` : ""}
+          <p class="bp-i-h">${U.related}</p>
+          <div class="bp-chips">${relatedTools}</div>
+        </article>`;
+    }).join("");
+    box.innerHTML = `<div class="bp-i-stack">${cards}</div>`;
   });
 }
+
+/* ---------- Selección, filtros y teclado ---------- */
+function bagAddSelection(root, selection) {
+  const branch = selection.type === "skill" ? selection.key.split("-")[0] : String(selection.branch);
+  const list = bagState.selections[branch] || (bagState.selections[branch] = []);
+  const exists = list.some((item) => item.type === selection.type && (item.type === "skill" ? item.key === selection.key : item.id === selection.id));
+  if (!exists) list.push(selection);
+}
+
+function bagSelect(root, selection) {
+  bagState.showingEquipped = false;
+  const branch = selection.type === "skill" ? selection.key.split("-")[0] : String(selection.branch);
+  const list = bagState.selections[branch] || (bagState.selections[branch] = []);
+  const index = list.findIndex((item) => item.type === selection.type && (item.type === "skill" ? item.key === selection.key : item.id === selection.id));
+  if (index >= 0) list.splice(index, 1);
+  else list.push(selection);
+  if (!list.length) delete bagState.selections[branch];
+  bagPaintSelection(root);
+  bagPaintInspector(root);
+}
+
+function bagRemoveSelection(root, panel, type, key, restoreFocus = true) {
+  bagState.showingEquipped = false;
+  const branch = panel.dataset.branch;
+  const list = bagState.selections[branch] || [];
+  const index = list.findIndex((item) => item.type === type && (type === "skill" ? item.key === key : item.id === key));
+  if (index < 0) return false;
+  const [selection] = list.splice(index, 1);
+  if (!list.length) delete bagState.selections[branch];
+  bagPaintSelection(root);
+  bagPaintInspector(root);
+  if (restoreFocus) {
+    const trigger = selection.type === "skill"
+      ? root.querySelector(`[data-skill="${selection.key}"]`)
+      : [...root.querySelectorAll("[data-tool]")].find((el) => el.dataset.tool === selection.id && el.dataset.branch === branch);
+    trigger?.focus();
+  }
+  return true;
+}
+
+function bagCloseInspector(root, panel, restoreFocus = true) {
+  bagState.showingEquipped = false;
+  const branch = panel?.dataset.branch;
+  const list = bagState.selections[branch] || [];
+  if (!list.length) return false;
+  const selection = list[list.length - 1];
+  delete bagState.selections[branch];
+  bagPaintSelection(root);
+  bagPaintInspector(root);
+  if (restoreFocus) {
+    const trigger = selection.type === "skill"
+      ? root.querySelector(`[data-skill="${selection.key}"]`)
+      : [...root.querySelectorAll("[data-tool]")].find((el) => el.dataset.tool === selection.id && el.dataset.branch === branch);
+    trigger?.focus();
+  }
+  return true;
+}
+
+function bagClearAll(root) {
+  bagState.build = "";
+  bagState.hover = "";
+  bagState.selections = {};
+  bagState.showingEquipped = false;
+  bagState.tab = "all";
+  bagPaintTabs(root);
+  bagPaintEquip(root);
+  bagPaintSelection(root);
+  bagPaintInspector(root);
+  bagInitRoving(root);
+}
+
+function bagToggleEquipped(root) {
+  if (bagState.showingEquipped) {
+    bagClearAll(root);
+    return;
+  }
+  bagShowEquipped(root);
+}
+
+function bagShowEquipped(root) {
+  const build = SKILL_BUILDS.find((item) => item.id === bagState.build) || null;
+  if (!build) return;
+  bagState.selections = {};
+  bagState.showingEquipped = true;
+  bagState.tab = "all";
+  bagPaintTabs(root);
+  skills.forEach((skill, branch) => {
+    skill.items.forEach((_, index) => {
+      const key = `${branch}-${index}`;
+      if (build.skills.includes(key)) bagAddSelection(root, { type: "skill", key });
+    });
+    skill.tools.forEach((tool) => {
+      const id = skillBuildToolId(tool.name);
+      if (build.tools.includes(id)) bagAddSelection(root, { type: "tool", id, branch: String(branch) });
+    });
+  });
+  bagPaintSelection(root);
+  bagPaintInspector(root);
+}
+
+function bagVisibleSlots(root) {
+  return [...root.querySelectorAll(".bp-slot")].filter((el) => !el.closest("[hidden]"));
+}
+
+function bagInitRoving(root) {
+  const slots = bagVisibleSlots(root);
+  slots.forEach((el, i) => { el.tabIndex = i === 0 ? 0 : -1; });
+}
+
+function bagMoveFocus(root, current, key) {
+  const slots = bagVisibleSlots(root);
+  const i = slots.indexOf(current);
+  if (i < 0) return;
+  let next = null;
+  if (key === "ArrowRight") next = slots[Math.min(slots.length - 1, i + 1)];
+  else if (key === "ArrowLeft") next = slots[Math.max(0, i - 1)];
+  else if (key === "Home") next = slots[0];
+  else if (key === "End") next = slots[slots.length - 1];
+  else {
+    /* Arriba/abajo: la ranura más cercana en la fila siguiente o anterior */
+    const r = current.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const dir = key === "ArrowDown" ? 1 : -1;
+    let best = Infinity;
+    slots.forEach((el) => {
+      const b = el.getBoundingClientRect();
+      const dy = (b.top - r.top) * dir;
+      if (dy < r.height * 0.5) return;
+      const score = dy * 4 + Math.abs(b.left + b.width / 2 - cx);
+      if (score < best) { best = score; next = el; }
+    });
+  }
+  if (!next || next === current) return;
+  slots.forEach((el) => { el.tabIndex = -1; });
+  next.tabIndex = 0;
+  next.focus();
+}
+
+function bagBind(root) {
+  const U = () => BAG_UI[language === "en" ? "en" : "es"];
+
+  /* Pestañas: clic y flechas */
+  const tabList = root.querySelector(".bp-tabs");
+  tabList.addEventListener("click", (e) => {
+    const tab = e.target.closest(".bp-tab");
+    if (!tab || !tabList.contains(tab)) return;
+    bagSetTab(root, tab.dataset.tab);
+  });
+  tabList.addEventListener("keydown", (e) => {
+    const tabs = [...tabList.querySelectorAll(".bp-tab")].filter((tab) => !tab.disabled);
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const n = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[n].focus();
+    tabs[n].click();
+  });
+
+  /* Los conjuntos se seleccionan por clic; puntero y foco solo los previsualizan. */
+  const loadoutList = root.querySelector(".bp-loadout-list");
+  loadoutList.addEventListener("click", (e) => {
+    const btn = e.target.closest(".bp-loadout");
+    if (!btn || !loadoutList.contains(btn)) return;
+    bagState.build = bagState.build === btn.dataset.build ? "" : btn.dataset.build;
+    bagState.hover = "";
+    bagState.showingEquipped = false;
+    bagState.tab = "all";
+    bagPaintTabs(root);
+    bagPaintEquip(root);
+  });
+  root.querySelectorAll(".bp-loadout").forEach((btn) => {
+    const preview = () => { bagState.hover = btn.dataset.build; bagPaintEquip(root); };
+    const unpreview = () => { bagState.hover = ""; bagPaintEquip(root); };
+    btn.addEventListener("mouseenter", preview);
+    btn.addEventListener("mouseleave", unpreview);
+    btn.addEventListener("focus", preview);
+    btn.addEventListener("blur", unpreview);
+  });
+  root.querySelector(".bp-clear").addEventListener("click", () => bagClearAll(root));
+
+  /* Ranuras y herramientas: seleccionar / inspeccionar */
+  root.querySelector(".bp-branches").addEventListener("click", (e) => {
+    const slot = e.target.closest(".bp-slot");
+    if (slot) { bagSelect(root, { type: "skill", key: slot.dataset.skill }); return; }
+    const tool = e.target.closest(".bp-tool");
+    if (tool) bagSelect(root, { type: "tool", id: tool.dataset.tool, branch: tool.dataset.branch });
+  });
+  root.querySelector(".bp-branches").addEventListener("keydown", (e) => {
+    const slot = e.target.closest(".bp-slot");
+    if (slot && ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+      e.preventDefault();
+      bagMoveFocus(root, slot, e.key);
+    }
+  });
+  root.querySelector(".bp-branches").addEventListener("focusin", (e) => {
+    const slot = e.target.closest(".bp-slot");
+    if (!slot) return;
+    bagVisibleSlots(root).forEach((el) => { el.tabIndex = el === slot ? 0 : -1; });
+  });
+
+  /* Acciones de las fichas independientes por categoría */
+  root.querySelector(".bp-branches").addEventListener("click", (e) => {
+    const showEquipped = e.target.closest("[data-show-equipped]");
+    if (showEquipped) { bagShowEquipped(root); return; }
+    const panel = e.target.closest(".bp-inspector");
+    if (!panel) return;
+    const remove = e.target.closest("[data-remove-type]");
+    if (remove) { bagRemoveSelection(root, panel, remove.dataset.removeType, remove.dataset.removeKey); return; }
+    const tool = e.target.closest("[data-pick-tool]");
+    if (tool) { bagSelect(root, { type: "tool", id: tool.dataset.pickTool, branch: tool.dataset.branch }); return; }
+    const build = e.target.closest("[data-pick-build]");
+    if (build) {
+      bagState.build = build.dataset.pickBuild;
+      bagState.showingEquipped = false;
+      bagState.tab = "all";
+      bagPaintTabs(root);
+      bagPaintEquip(root);
+      return;
+    }
+    if (e.target.closest(".bp-inspector-close")) bagCloseInspector(root, panel);
+  });
+
+  /* Escape limpia la ficha enfocada sin cerrar las demás */
+  if (!bagState.bound) {
+    bagState.bound = true;
+    document.addEventListener("keydown", (e) => {
+      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
+      const live = $("#skills-list");
+      const root = live?.querySelector(".bp");
+      if (!root || !root.contains(e.target)) return;
+      if (e.key.toLowerCase() === "e" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat) {
+        const editing = e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
+        if (editing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        bagToggleEquipped(root);
+        return;
+      }
+      if (e.key !== "Escape") return;
+      const branch = document.activeElement?.closest(".bp-branch");
+      const panel = branch?.querySelector(".bp-inspector");
+      if (panel && bagCloseInspector(live, panel)) e.stopPropagation();
+    });
+  }
+}
+
 // Masonry responsive para mantener las tarjetas pegadas sin huecos entre filas.
 let projectMasonryObserver = null;
 let projectMasonryFrame = 0;
@@ -3370,180 +3918,168 @@ function scheduleProjectMasonry() {
 
 window.addEventListener("resize", scheduleProjectMasonry, { passive: true });
 
-// 23. RENDER — PROYECTOS: tarjetas, previews e hipervínculos.
+// 21. RENDER — PROYECTOS: cartuchos retro que se insertan en una mini consola.
 function renderProjects() {
   const target = $("#projects-list");
   if (!target) return;
-  const visibleProjects = projects.filter(
-    (project) => project.published !== false,
-  );
-  target.innerHTML = visibleProjects
+  target.classList.remove("projects-list");
+  target.classList.add("crt-shelf");
+
+  const L = (es, en) => (language === "en" ? en : es);
+  const esc = (value) =>
+    String(value ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const isPlaceholder = (value) =>
+    /^(añadir|add |explica |explain |presenta |introduce |contenido por completar|content to complete)/i.test(
+      (value || "").trim(),
+    );
+  const isTouch = window.matchMedia("(hover: none)").matches;
+  const hint = `<p class="crt-hint">${
+    isTouch
+      ? L("Desliza: el cartucho que queda en el centro se inserta solo.", "Scroll: the cartridge in the middle slots in by itself.")
+      : L("Pasa el cursor por un cartucho para insertarlo en la consola.", "Hover a cartridge to slot it into the console.")
+  }</p>`;
+
+  const visibleProjects = projects.filter((project) => project.published !== false);
+
+  const cartridges = visibleProjects
     .map((project) => {
+      const title = projectText(project.title);
+      const type = projectText(project.type);
       const cardImage = project.cardImage || project.image;
       const requestedPreview = project.cardVideo || project.video;
-      const videoPreview = /\.(mp4|webm|ogg|mov)(?:[?#]|$)/i.test(
-        requestedPreview || "",
-      )
-        ? requestedPreview
-        : /\.(mp4|webm|ogg|mov)(?:[?#]|$)/i.test(project.video || "")
-          ? project.video
-          : "";
-      const gifPreview = /\.gif(?:[?#]|$)/i.test(requestedPreview || "")
-        ? requestedPreview
-        : /\.gif(?:[?#]|$)/i.test(cardImage || "")
-          ? cardImage
-          : "";
-      const hasCardMedia = Boolean(gifPreview || videoPreview || cardImage);
-      const cardMedia = gifPreview
-        ? `<img class="project-card-media" src="${gifPreview}" alt="${projectText(project.title)}"><span class="project-media-badge">GIF / PREVIEW</span>`
+      const isVideo = (value) => /\.(mp4|webm|ogg|mov)(?:[?#]|$)/i.test(value || "");
+      const isGif = (value) => /\.gif(?:[?#]|$)/i.test(value || "");
+      const videoPreview = isVideo(requestedPreview) ? requestedPreview : isVideo(project.video) ? project.video : "";
+      const gifPreview = isGif(requestedPreview) ? requestedPreview : isGif(cardImage) ? cardImage : "";
+      const media = gifPreview
+        ? `<img class="crt-media" src="${gifPreview}" alt="" decoding="async">`
         : videoPreview
-          ? `<video class="project-card-media" src="${videoPreview}" ${cardImage ? `poster="${cardImage}"` : ""} muted loop autoplay playsinline aria-label="${projectText(project.title)}"></video><span class="project-media-badge">VIDEO / PREVIEW</span>`
+          ? `<video class="crt-media" src="${videoPreview}" ${cardImage ? `poster="${cardImage}"` : ""} muted loop autoplay playsinline aria-hidden="true"></video>`
           : cardImage
-            ? `<img class="project-card-media" src="${cardImage}" alt="${projectText(project.title)}"><span class="project-media-badge">IMAGE / COVER</span>`
+            ? `<img class="crt-media" src="${cardImage}" alt="" decoding="async">`
             : "";
-      const isPlaceholder = (value) => /^(añadir|add |explica |explain |presenta |introduce |contenido por completar|content to complete)/i.test((value || "").trim());
+
       const statusText = projectText(project.status);
-      const statusLabel = statusText && !isPlaceholder(statusText)
-        ? `<span class="project-status-pill">${statusText}</span>`
-        : "";
-      const featuredLabel = project.featured
-        ? `<span class="project-featured-pill">${tr("Caso destacado")}</span>`
-        : "";
       const roleText = projectText(project.role);
       const role = roleText && !isPlaceholder(roleText)
-        ? `<p class="project-card-role">${tr("Mi rol")}: <strong>${roleText}</strong></p>`
+        ? `<p class="crt-s-role">${tr("Mi rol")}: ${roleText}</p>`
         : "";
       const descriptionText = projectText(project.description);
       const description = descriptionText && !isPlaceholder(descriptionText)
-        ? `<p class="project-case-description">${descriptionText}</p>`
+        ? `<p class="crt-s-desc">${descriptionText}</p>`
         : "";
       const genreDetail = (project.summary?.details || []).find((detail) =>
         /^(género|genre)$/i.test(projectText(detail.label)),
       );
-      const projectFacts = [
-        { label: "Estado", value: statusText },
-        { label: "Año", value: projectText(project.date) },
-        { label: "Formato", value: projectText(project.type) },
-        { label: "Género", value: projectText(genreDetail?.value) },
-        { label: "Herramientas", value: projectText(project.tools) },
-        { label: "Equipo", value: projectText(project.team?.name) },
-      ].filter(({ value }) => value && !isPlaceholder(value));
-      const projectFactsMarkup = projectFacts
-        .map(({ label, value }) => `<span class="project-fact"><span>${tr(label)}</span><strong>${value}</strong></span>`)
+      const facts = [
+        ["Estado", statusText],
+        ["Año", projectText(project.date)],
+        ["Herramientas", projectText(project.tools)],
+        ["Género", projectText(genreDetail?.value)],
+        ["Equipo", projectText(project.team?.name)],
+      ]
+        .filter(([, value]) => value && !isPlaceholder(value))
+        .slice(0, 3)
+        .map(([label, value]) => `<li><i>${tr(label)}</i><b>${value}</b></li>`)
         .join("");
-      const caseMark = projectText(project.title)
+
+      const mark = title
         .split(/[\s-]+/)
         .filter(Boolean)
         .slice(0, 2)
         .map((word) => word.charAt(0))
         .join("")
         .toUpperCase();
+      const seal = project.featured
+        ? `<span class="crt-seal" title="${esc(tr("Caso destacado"))}" aria-hidden="true">★</span>`
+        : "";
+
       return `
-        <article class="project-card game-box-card case-${project.caseStyle || "generic"}${project.featured ? " is-featured" : ""}" style="${projectThemeStyle(project)}">
-          <a class="gbc-stage" href="project.html?project=${encodeURIComponent(project.slug.trim())}" aria-label="${tr("Ver proyecto")}: ${projectText(project.title)}">
-          <div class="gbc-case">
-          <span class="gbc-disc" aria-hidden="true"></span>
-          <span class="project-case-spine" aria-hidden="true"><span>${projectText(project.title)}</span></span>
-          <div class="project-visual ${project.visual} project-case-cover">
-            ${featuredLabel}${statusLabel}
-            <div class="project-card-media-frame${hasCardMedia ? "" : " has-no-media"}">
-              <div class="project-case-artwork-fallback" aria-hidden="true"><span>${caseMark}</span></div>
-              ${cardMedia}
-            </div>
-            <span class="project-case-disc" aria-hidden="true"></span>
-            <div class="project-case-cover-copy">
-              <p class="project-type">${projectText(project.type)}</p>
-              <h3 class="project-case-title">${projectText(project.title)}</h3>
-            </div>
-            <span class="project-case-rim" aria-hidden="true"></span>
-          </div>
-          </div>
-          </a>
-          <span class="gbc-plank" aria-hidden="true"></span>
-          <div class="project-content${projectFactsMarkup || role || description ? "" : " is-case-empty"}" role="group" aria-label="${tr("Datos del proyecto")}">
-            ${role}
-            ${projectFactsMarkup ? `<div class="project-facts">${projectFactsMarkup}</div>` : ""}
-            ${description}
-          </div>
-        </article>`;
+        <a class="crt-unit case-${project.caseStyle || "generic"}${project.featured ? " is-featured" : ""}" style="${projectThemeStyle(project)}" href="project.html?project=${encodeURIComponent(project.slug.trim())}" aria-label="${esc(tr("Ver proyecto"))}: ${esc(title)}">
+          <span class="crt-cart-wrap" aria-hidden="true">
+            <span class="crt-cart">
+              <span class="crt-shell">
+                <span class="crt-grip"></span>
+                <span class="crt-label">
+                  <span class="crt-label-name">${title}</span>
+                  <span class="crt-label-art">
+                    <span class="crt-label-fallback"><b>${mark}</b></span>
+                    ${media}
+                  </span>
+                </span>
+                <span class="crt-pins"></span>
+              </span>
+              ${seal}
+            </span>
+          </span>
+          <span class="crt-console">
+            <span class="crt-slot" aria-hidden="true"></span>
+            <span class="crt-bezel">
+              <span class="crt-bezel-top" aria-hidden="true"><i class="crt-led"></i><em>${L("Batería", "Battery")}</em><em class="crt-bezel-type">${type}</em></span>
+              <span class="crt-screen">
+                <span class="crt-screen-idle" aria-hidden="true">${L("INSERTA", "INSERT")}<br>${L("CARTUCHO", "CARTRIDGE")}<br>▾</span>
+                <span class="crt-screen-on">
+                  <span class="crt-s-type">${type}</span>
+                  <strong class="crt-s-title">${title}</strong>
+                  ${role}
+                  ${facts ? `<ul class="crt-s-facts">${facts}</ul>` : ""}
+                  ${description}
+                </span>
+              </span>
+            </span>
+            <span class="crt-controls" aria-hidden="true">
+              <i class="crt-dpad"></i>
+              <b class="crt-start">START</b>
+              <i class="crt-ab"><u></u><u></u></i>
+            </span>
+          </span>
+        </a>`;
     })
     .join("");
 
-  projectMasonryObserver?.disconnect();
-  if ("ResizeObserver" in window) {
-    projectMasonryObserver = new ResizeObserver(scheduleProjectMasonry);
-    target.querySelectorAll(".game-box-card").forEach((card) => {
-      projectMasonryObserver.observe(card);
-    });
-  }
-  scheduleProjectMasonry();
+  target.innerHTML = hint + cartridges;
 
-  /* la caja se ajusta a la proporción de la imagen de portada */
-  target.querySelectorAll(".gbc-case").forEach((box) => {
-    const media = box.querySelector(".project-card-media");
+  /* si una portada no carga, se queda la inicial del proyecto en la etiqueta */
+  target.querySelectorAll(".crt-media").forEach((media) => {
+    const drop = () => media.remove();
+    media.addEventListener("error", drop, { once: true });
+    if (media instanceof HTMLImageElement && media.complete && !media.naturalWidth) drop();
+  });
+
+  /* el cartucho se adapta a la proporción real de la imagen para que encaje perfecto */
+  target.querySelectorAll(".crt-unit").forEach((unit) => {
+    const media = unit.querySelector(".crt-media");
     if (!media) return;
     const fit = () => {
-      const w = media.naturalWidth || media.videoWidth, h = media.naturalHeight || media.videoHeight;
-      if (w && h) box.style.setProperty("--ar", Math.min(1.8, Math.max(0.62, (w / h) * 1.07)).toFixed(3));
-      if (w && h) {
-        const aspectRatio = Math.min(1.8, Math.max(0.62, w / h));
-        const baseDiscSize = 46 + ((aspectRatio - 0.62) / (1.8 - 0.62)) * 18;
-        const caseAspectRatio = Math.min(1.8, Math.max(0.62, aspectRatio * 1.07));
-        const discSize = Math.min(baseDiscSize, 90 / caseAspectRatio);
-        box.style.setProperty("--disc-size", `${discSize}%`);
-      }
+      const w = media.naturalWidth || media.videoWidth;
+      const h = media.naturalHeight || media.videoHeight;
+      if (!w || !h) return;
+      const ratio = Math.min(2.2, Math.max(0.7, w / h));
+      unit.style.setProperty("--art-ar", ratio.toFixed(4));
     };
+    if (media instanceof HTMLVideoElement) media.addEventListener("loadedmetadata", fit, { once: true });
+    else media.addEventListener("load", fit, { once: true });
     fit();
-    media.addEventListener(media.tagName === "VIDEO" ? "loadedmetadata" : "load", fit);
   });
 
-  target.querySelectorAll(".project-card-media").forEach((media) => {
-    const frame = media.closest(".project-card-media-frame");
-    const showArtworkFallback = () => {
-      frame?.classList.add("has-no-media");
-      frame?.querySelector(".project-media-badge")?.remove();
-    };
-    const updateCoverAspect = () => {
-      const width = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
-      const height = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
-      if (!width || !height) return;
-      media.closest(".project-visual")?.style.setProperty(
-        "aspect-ratio",
-        `${width} / ${height}`,
-      );
-      scheduleProjectMasonry();
-    };
-    media.addEventListener("error", showArtworkFallback);
-    media.addEventListener("load", updateCoverAspect);
-    media.addEventListener("loadedmetadata", updateCoverAspect);
-    updateCoverAspect();
-    if (media instanceof HTMLImageElement && media.complete && !media.naturalWidth) {
-      showArtworkFallback();
-    }
+  /* distancia de bajada = hueco real hasta la consola + 42 % de la altura del cartucho (lo que se mete) */
+  const setDrop = (unit) => {
+    const wrap = unit.querySelector(".crt-cart-wrap");
+    const cart = unit.querySelector(".crt-cart");
+    const consoleEl = unit.querySelector(".crt-console");
+    if (!wrap || !cart || !consoleEl) return;
+    const gap = Math.max(0, consoleEl.offsetTop - (wrap.offsetTop + wrap.offsetHeight));
+    unit.style.setProperty("--drop", `${Math.round(gap + cart.offsetHeight * 0.42)}px`);
+  };
+  const dropObserver = "ResizeObserver" in window ? new ResizeObserver((entries) => entries.forEach((e) => setDrop(e.target))) : null;
+  target.querySelectorAll(".crt-unit").forEach((unit) => {
+    setDrop(unit);
+    if (dropObserver) dropObserver.observe(unit);
   });
+  window.addEventListener("load", () => target.querySelectorAll(".crt-unit").forEach(setDrop));
 }
 
-// 24. RENDER — RECONOCIMIENTOS: tarjetas y contenido modal.
-function renderAwards() {
-  const target = $("#awards-grid");
-  if (!target) return;
-  target.innerHTML = awards
-    .map(
-      (award) =>
-        `<button type="button" class="award-card recognition-card" data-award="${award.title}"><img src="${award.image}" alt=""><span class="award-card-copy"><strong class="award-card-title">${tr(award.title)}</strong><span class="skill-label award-card-category">${tr(award.category)}</span><span class="award-open">${tr("Ver reconocimiento")} ↗</span></span></button>`,
-    )
-    .join("");
-  onAll("[data-award]", "click", (event) => {
-    const button = event.currentTarget;
-    const award = awards.find((item) => item.title === button.dataset.award);
-    if (!award) return;
-    openModal(
-      `<img class="award-modal-image" src="${award.image}" alt=""><p class="eyebrow">${tr("Reconocimiento")}</p><h2 id="modal-title">${tr(award.title)}</h2><p class="modal-lede">${language === "en" ? (awardDescriptions[award.title] || award.description) : award.description}</p><a class="button button-dark" href="${award.url}" target="_blank" rel="noreferrer">${tr("Visitar página externa")} ↗</a>`,
-    );
-  });
-}
-
-// 25. NAVEGACIÓN: anclas, sección activa, menú móvil y progreso.
+// 22. NAVEGACIÓN: anclas, sección activa, menú móvil y progreso.
 function setupNavigation() {
   const navLinks = [...document.querySelectorAll('.main-nav a[href^="#"]')];
   const sections = navLinks
@@ -3616,7 +4152,7 @@ function setupNavigation() {
   }
 }
 
-// 26. SELECTOR DE IDIOMA: actualiza y vuelve a renderizar la vista.
+// 23. SELECTOR DE IDIOMA: actualiza y vuelve a renderizar la vista.
 onAll("[data-language]", "click", (event) => {
   const button = event.currentTarget;
   language = button.dataset.language;
@@ -3629,55 +4165,15 @@ onAll("[data-language]", "click", (event) => {
     applyStaticLanguage();
     renderProjectPage();
   } else {
-    renderSkills();
     renderProjects();
+    renderSkills();
     renderDocuments();
-    renderExperiences();
-    renderAwards();
     applyStaticLanguage();
     setupScrollAnimations();
-    setup3DCards();
-  }
+      }
 });
 
-// 27. EFECTO 3D: inclinación de tarjetas con puntero compatible.
-function setup3DCards() {
-  if (
-    false /* animaciones siempre activas, aunque el sistema pida reducir movimiento */ ||
-    !window.matchMedia("(pointer: fine)").matches
-  )
-    return;
-
-  const cards = document.querySelectorAll(".award-card, .experience-card");
-
-  cards.forEach((card) => {
-
-    card.onmousemove = (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left - rect.width / 2;
-      const y = e.clientY - rect.top - rect.height / 2;
-
-      const rotateX = -(y / (rect.height / 2)) * 14;
-      const rotateY = (x / (rect.width / 2)) * 14;
-
-      card.style.transition = "transform 0.05s ease-out, box-shadow 0.3s ease";
-      card.style.transform = `
-        perspective(1000px)
-        rotateX(${rotateX}deg)
-        rotateY(${rotateY}deg)
-        scale3d(1.04, 1.04, 1.04)
-      `;
-    };
-
-    card.onmouseleave = () => {
-      card.style.transition = "transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.6s ease";
-      card.style.transform =
-        "perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)";
-    };
-  });
-}
-
-// 28. MINIJUEGO FÍSICO: pausa, arcade, colisiones y puntuación.
+// 24. MINIJUEGO FÍSICO: pausa, arcade, colisiones y puntuación.
 function setupFloatingPhysics() {
   const container = document.getElementById("floating-physics-container");
   if (!container) return;
@@ -4387,7 +4883,7 @@ function setupFloatingPhysics() {
   requestAnimationFrame(updatePhysics);
 }
 
-// 29. MONEDAS, TROFEOS Y CONFETI: HUD, desbloqueos y efectos de celebración.
+// 25. MONEDAS, TROFEOS Y CONFETI: HUD, desbloqueos y efectos de celebración.
 
 /* Mantiene el HUD de monedas/trofeos, el retrato interactivo, el código Konami
    y el trofeo por superar el récord tres veces. */
@@ -4460,6 +4956,7 @@ function setupFloatingPhysics() {
     record3: ["Cazarrécords x3", "Record breaker x3"],
     map: ["Cartógrafo", "Cartographer"],
     goal: ["Meta alcanzada", "Finish line"],
+    tower: ["Torre de la fama", "Tower of fame"],
   };
 
   let coins = store.get("coins", 0);
@@ -4674,12 +5171,14 @@ function setupFloatingPhysics() {
   /* ---------- Retrato interactivo ---------- */
   let pokes = store.get("pokes", 0);
   const lines = [
-    ["¡Eh, que me despeinas!", "Hey, you're messing my hair!"],
-    ["Prototipo antes que presentación.", "Prototype before presentation."],
-    ["¿Ya has hecho tu pregunta de hoy?", "Asked your question for today yet?"],
+    ["¡Hadouken! Ese golpe tenía buen game feel.", "Hadouken! That hit had great game feel."],
+    ["Cada golpe necesita su feedback.", "Every hit needs its feedback."],
+    ["¿Y si probamos con 3 frames menos de recovery?", "What if we try 3 fewer frames of recovery?"],
+    ["Un buen combo se diseña, no se improvisa.", "A good combo is designed, not improvised."],
     ["Playtest, playtest, playtest.", "Playtest, playtest, playtest."],
-    ["+1 de carisma.", "+1 charisma."],
-    ["¡Cosquillas!", "That tickles!"],
+    ["Hitbox generosa, dificultad justa.", "Generous hitbox, fair difficulty."],
+    ["Shoryuken… y a iterar.", "Shoryuken… and iterate."],
+    ["Parche de balance: tu último golpe ha sido nerfeado.", "Balance patch: your last hit got nerfed."],
   ];
 
   document.addEventListener("click", (e) => {
@@ -4722,7 +5221,7 @@ function setupFloatingPhysics() {
   );
 })();
 
-// 30. EXTRAS DE JUEGO: acento por enfoque, cartuchos, mapa con peón, banderas y tienda de punteros.
+// 26. EXTRAS DE JUEGO: acento por enfoque, cartuchos, mapa con peón, banderas y tienda de punteros.
 
 /* Usa la API window.pmmGame del bloque 29 (HUD).
    Cada recompensa se cobra una sola vez y queda guardada, así que recargar no da monedas de nuevo. */
@@ -4772,24 +5271,26 @@ function setupFloatingPhysics() {
     if (!list) return;
     const slugOf = (a) => new URL(a.href, location.href).searchParams.get("project") || "";
     const played = () => store.get("played", []);
+    /* Proyecto ya visitado: la pantalla de la consola, en reposo, muestra una corona en 8 bits */
+    const CROWN = ["#....#....#", "##..###..##", "###.###.###", "###########", "##.##.##.##", "###########"];
+    const crownSvg = () => {
+      let d = "";
+      CROWN.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "#") d += `M${x} ${y}h1v1h-1z`; }));
+      return `<svg class="crt-crown" viewBox="0 0 11 6" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="${d}" fill="currentColor"/></svg>`;
+    };
     const stamp = () => {
       const p = played();
-      qa(".gbc-stage", list).forEach((a) => {
+      qa(".crt-unit", list).forEach((a) => {
         if (!p.includes(slugOf(a))) return;
-        let s = q(".pmm-stamp", a);
-        if (!s) {
-          s = document.createElement("span");
-          s.className = "pmm-stamp";
-          s.setAttribute("aria-hidden", "true");
-          (q(".gbc-case", a) || a).appendChild(s);
-        }
-        s.textContent = ""; s.title = t("Jugado", "Played");
+        a.classList.add("is-played");
+        const idle = q(".crt-screen-idle", a);
+        if (idle && !q(".crt-crown", idle)) idle.insertAdjacentHTML("beforeend", crownSvg());
       });
     };
     new MutationObserver(stamp).observe(list, { childList: true });
     stamp();
     list.addEventListener("click", (e) => {
-      const a = e.target.closest(".gbc-stage");
+      const a = e.target.closest(".crt-unit");
       if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       if (a.classList.contains("is-inserting")) { e.preventDefault(); return; }
       const slug = slugOf(a), p = played();
@@ -4797,163 +5298,8 @@ function setupFloatingPhysics() {
       if (reduce()) return;
       e.preventDefault();
       a.classList.add("is-inserting");
-      setTimeout(() => { location.href = a.href; }, 520);
+      setTimeout(() => { location.href = a.href; }, 800);
     });
-  }
-
-  /* ================= INVESTIGACIÓN: peón y niebla de guerra ================= */
-  function initMap() {
-    const wrap = q("#documents-grid");
-    if (!wrap) return;
-    let busy = false, bypass = false;
-    store.set("rooms", []); /* la niebla vuelve a cubrir todas las salas en cada recarga */
-    const found = () => store.get("rooms", []);
-    const total = () => (typeof documents !== "undefined" ? documents.length : 0);
-    const rooms = (g) => qa(".document-room", g);
-    const anchor = (g, r) => {
-      const gr = g.getBoundingClientRect(), rr = r.getBoundingClientRect();
-      return { x: rr.left - gr.left + rr.width / 2, y: rr.top - gr.top };
-    };
-    const place = (g, pawn) => {
-      const rs = rooms(g); if (!rs.length) return;
-      const a = anchor(g, rs[Math.min(+pawn.dataset.at || 0, rs.length - 1)]);
-      pawn.style.transform = `translate(${a.x}px,${a.y}px)`;
-    };
-    const setup = () => {
-      const f = found();
-      qa(".documents-room-grid", wrap).forEach((g) => {
-        rooms(g).forEach((r) => r.classList.toggle("is-discovered", f.includes(Number(r.dataset.documentCard))));
-        let pawn = q(".pmm-pawn", g);
-        if (!pawn) {
-          pawn = document.createElement("span");
-          pawn.className = "pmm-pawn"; pawn.dataset.at = "0";
-          pawn.setAttribute("aria-hidden", "true");
-          pawn.innerHTML = '<span class="pmm-pawn-sprite"><img class="pmm-idle" src="' + window.pmmMascot().pawnIdle + '" alt=""><img class="pmm-run" src="' + window.pmmMascot().pawnRun + '" alt=""></span>';
-          g.appendChild(pawn);
-        }
-        requestAnimationFrame(() => place(g, pawn));
-      });
-    };
-    async function walk(g, pawn, target) {
-      const rs = rooms(g), from = +pawn.dataset.at || 0, to = rs.indexOf(target);
-      if (to < 0) return;
-      const step = from <= to ? 1 : -1, pts = [], xs = [];
-      for (let i = from; i !== to + step; i += step) { const a = anchor(g, rs[i]); xs.push(a.x); pts.push(`translate(${a.x}px,${a.y}px)`); }
-      pawn.dataset.at = String(to);
-      if (pts.length < 2 || reduce()) { place(g, pawn); return; }
-      pawn.classList.add("is-walking");
-      const segMs = Math.max(280, Math.min(700, 1400 / (pts.length - 1)));
-      const anims = [];
-      for (let i = 0; i < pts.length - 1; i++) {
-        if (Math.abs(xs[i + 1] - xs[i]) > 2) pawn.classList.toggle("is-left", xs[i + 1] < xs[i]);
-        const anim = pawn.animate([{ transform: pts[i] }, { transform: pts[i + 1] }], { duration: segMs, easing: "linear", fill: "forwards" });
-        anims.push(anim);
-        try { await anim.finished; } catch { break; }
-      }
-      place(g, pawn); anims.forEach((a) => a.cancel()); pawn.classList.remove("is-walking");
-    }
-    const discover = (room) => {
-      const idx = Number(room.dataset.documentCard), f = found();
-      if (!f.includes(idx)) { f.push(idx); store.set("rooms", f); claim("room:" + idx, 2); }
-      room.classList.add("is-discovered");
-      if (total() && f.length >= total()) { claim("map_all", 10); unlock("map"); }
-    };
-    /* la niebla se quita al pasar el ratón / enfocar / (móvil) al activarse la sala, y ya no vuelve hasta recargar */
-    const reveal = (e) => {
-      if (e.pointerType === "touch") return;
-      const room = e.target.closest && e.target.closest(".document-room");
-      if (room && !room.classList.contains("is-discovered")) discover(room);
-    };
-    wrap.addEventListener("pointerover", reveal);
-    wrap.addEventListener("focusin", reveal);
-    new MutationObserver((ms) => ms.forEach((m) => {
-      const r = m.target;
-      if (r.classList && r.classList.contains("document-room") && r.classList.contains("is-scroll-active") && !r.classList.contains("is-discovered")) discover(r);
-    })).observe(wrap, { attributes: true, attributeFilter: ["class"], subtree: true });
-    wrap.addEventListener("click", async (e) => {
-      if (bypass) return;
-      const room = e.target.closest(".document-room");
-      if (!room) return;
-      e.stopPropagation(); e.preventDefault();
-      if (busy) return;
-      busy = true;
-      const origin = e.target.closest(".document-open") || room;
-      const g = room.closest(".documents-room-grid"), pawn = g && q(".pmm-pawn", g);
-      if (g && pawn) await walk(g, pawn, room);
-      discover(room);
-      busy = false; bypass = true; origin.click(); bypass = false;
-    }, true);
-    new MutationObserver(setup).observe(wrap, { childList: true });
-    let timer;
-    window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(setup, 200); });
-    setup();
-  }
-
-  /* ================= EXPERIENCIA: banderas de checkpoint y meta ================= */
-  function initExperience() {
-    const list = q("#experience-list");
-    if (!list) return;
-    const seen = new Set();
-    let sessionFlags = sessionStore.get("experience-flags", []);
-    const hasSessionFlag = (index) => sessionFlags.includes(String(index));
-    const plantSessionFlag = (index) => {
-      const key = String(index);
-      if (hasSessionFlag(index)) return;
-      sessionFlags = [...sessionFlags, key];
-      sessionStore.set("experience-flags", sessionFlags);
-    };
-    let io = null;
-    const check = () => {
-      const line = window.innerHeight * 0.72;
-      let all = true;
-      qa(".experience-card-wrapper", list).forEach((w, i) => {
-        const f = q(".pmm-flag", w);
-        if (!f) return;
-          const rect = w.getBoundingClientRect();
-          const enteredExperience = seen.has(w.dataset.experience) || (rect.top < window.innerHeight * 0.88 && rect.bottom > 0);
-          if (!f.classList.contains("is-planted") && enteredExperience && rect.top + 40 < line) {
-            f.classList.add("is-planted");
-            plantSessionFlag(i);
-            claim("flag:" + i, 2);
-        }
-        if (!f.classList.contains("is-planted")) all = false;
-      });
-      q(".pmm-goal")?.classList.toggle("is-ready", all);
-    };
-    const goal = () => {
-      q(".pmm-goal")?.remove();
-      const done = G.has("goal");
-      const el = document.createElement("div");
-      el.className = "pmm-goal" + (done ? " is-done" : "");
-      el.innerHTML = `<span class="pmm-goal-flag" aria-hidden="true">🏁</span><div><b>${t("Meta", "Finish line")}</b><small>${done ? t("Nivel completado", "Level complete") : t("Planta todas las banderas para activar la moneda", "Plant every flag to activate the coin")}</small></div><button type="button" class="pmm-goal-coin" ${done ? "disabled" : ""} aria-label="${t("Recoger la moneda de meta", "Collect the finish coin")}">🪙</button>`;
-      list.after(el);
-      q("button", el).addEventListener("click", () => {
-        if (!el.classList.contains("is-ready") || G.has("goal")) return;
-        claim("goal", 10); unlock("goal"); confetti(40); goal(); check();
-      });
-    };
-    const flags = () => {
-      qa(".experience-card-wrapper", list).forEach((w, i) => {
-        if (q(".pmm-flag", w)) return;
-        const f = document.createElement("span");
-        f.className = "pmm-flag" + (hasSessionFlag(i) ? " is-planted is-instant" : "");
-        f.setAttribute("aria-hidden", "true");
-        f.innerHTML = "<i></i><b></b>";
-        w.appendChild(f);
-        io?.observe(w);
-      });
-      goal(); check();
-    };
-    if ("IntersectionObserver" in window) {
-      io = new IntersectionObserver((entries) => {
-        entries.forEach((e) => { if (e.isIntersecting) seen.add(e.target.dataset.experience); });
-        check();
-      }, { threshold: 0.15 });
-    }
-    new MutationObserver(flags).observe(list, { childList: true });
-    let frame = 0;
-    window.addEventListener("scroll", () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; check(); }); }, { passive: true });
-    flags();
   }
 
   /* ================= CONTACTO: tienda de punteros ================= */
@@ -5220,7 +5566,7 @@ function setupFloatingPhysics() {
   }
 
   const run = () => {
-    [initAbout, initProjects, initMap, initExperience, initShop].forEach((initializer) => {
+    [initAbout, initProjects, initShop].forEach((initializer) => {
       try { initializer(); } catch (error) { console.error("Portfolio interaction failed:", error); }
     });
   };
@@ -5237,28 +5583,28 @@ function setupFloatingPhysics() {
       root: "▾ Portfolio", hier: "JERARQUÍA", nav: "Jerarquía del portfolio",
       items: { top: "Portada", about: "Sobre mí", process: "Proceso", projects: "Proyectos", skills: "Habilidades", documents: "Investigación", awards: "Reconocimientos", experience: "Experiencia", contact: "Contacto" },
       eyebrow: "Proceso", title: "Cómo diseño,<br /><em>paso a paso.</em>",
-      intro: "Cada ventana muestra una parte de mi proceso con una animación simple. Son esquemas ilustrativos, no un proyecto concreto.",
-      w1: "1 · Pregunta", w1tag: "idea", w1d: "Empiezo por una pregunta concreta: qué quiero que haga o sienta el jugador.", w1Alt: "Animación: se escribe una pregunta y aparecen posibles respuestas",
-      w2: "2 · Prototipo", w2tag: "greybox", w2d: "Construyo lo mínimo para poder tocar la idea: bloques grises y reglas básicas.", w2Alt: "Animación: aparecen bloques grises y un cubo los cruza saltando",
-      w3: "3 · Playtest", w3tag: "feedback", w3d: "Lo prueba otra persona y observo dónde se atasca, sin explicarle nada.", w3Alt: "Animación: un jugador recorre el nivel y se atasca en un obstáculo mientras alguien observa",
-      w4: "4 · Ajuste", w4tag: "iteración", w4d: "Cambio un valor según lo observado y vuelvo a probar.", w4Alt: "Animación: un control deslizante estrecha el hueco entre dos plataformas",
-      w5: "Diseño de niveles", w5tag: "blockout", w5d: "Primero el espacio y el ritmo, sin arte: dónde empieza el jugador, dónde descansa y dónde se pone a prueba (la curva de abajo).", w5Alt: "Plano de un nivel que se traza de inicio a jefe con su curva de ritmo",
+      intro: "Cada cámara de pruebas muestra una parte de mi proceso con una animación simple. Son esquemas ilustrativos, no un proyecto concreto.",
+      w1: "1 · Pregunta", w1tag: "hipótesis", w1d: "Empiezo por una pregunta concreta: qué quiero que haga o sienta el jugador.", w1Alt: "Animación: se escribe una pregunta y aparecen posibles respuestas",
+      w2: "2 · Prototipo", w2tag: "cámara de pruebas", w2d: "Construyo lo mínimo para poder tocar la idea: bloques grises y reglas básicas.", w2Alt: "Animación: aparecen paneles grises y un Cubo de Compañía los cruza saltando",
+      w3: "3 · Playtest", w3tag: "sujeto de pruebas", w3d: "Lo prueba otra persona y observo dónde se atasca, sin explicarle nada.", w3Alt: "Animación: un cubo recorre el nivel y se atasca en un obstáculo mientras alguien observa",
+      w4: "4 · Ajuste", w4tag: "calibración", w4d: "Cambio un valor según lo observado y vuelvo a probar.", w4Alt: "Animación: un control deslizante estrecha el hueco entre dos plataformas",
+      w5: "Diseño de niveles", w5tag: "plano", w5d: "Primero el espacio y el ritmo, sin arte: dónde empieza el jugador, dónde descansa y dónde se pone a prueba (la curva de abajo).", w5Alt: "Plano de un nivel que se traza de inicio a torreta con su curva de ritmo",
       w6: "Narrativa", w6tag: "ramas", w6d: "Cada decisión abre ramas con consecuencias: lo escribo como grafo antes de escribir una sola línea.", w6Alt: "Grafo de diálogo que se ilumina de la decisión a los dos finales",
-      start: "Inicio", check: "Checkpoint", key: "Llave", boss: "Jefe",
+      start: "Inicio", check: "Checkpoint", key: "Llave", boss: "Torreta",
       n0: "Inicio", n1: "¿Confiar en él?", n2: "Sí", n3: "No", n4: "Final A", n5: "Final B"
     },
     en: {
       root: "▾ Portfolio", hier: "HIERARCHY", nav: "Portfolio hierarchy",
       items: { top: "Cover", about: "About me", process: "Process", projects: "Projects", skills: "Skills", documents: "Research", awards: "Recognition", experience: "Experience", contact: "Contact" },
       eyebrow: "Process", title: "How I design,<br /><em>step by step.</em>",
-      intro: "Each window shows one part of my process with a simple animation. They are illustrative diagrams, not a specific project.",
-      w1: "1 · Question", w1tag: "idea", w1d: "I start with a concrete question: what do I want the player to do or feel.", w1Alt: "Animation: a question is typed and possible answers appear",
-      w2: "2 · Prototype", w2tag: "greybox", w2d: "I build the minimum to touch the idea: grey blocks and basic rules.", w2Alt: "Animation: grey blocks appear and a cube hops across them",
-      w3: "3 · Playtest", w3tag: "feedback", w3d: "Someone else plays it and I watch where they get stuck, without explaining anything.", w3Alt: "Animation: a player runs the level and gets stuck at an obstacle while someone watches",
-      w4: "4 · Adjust", w4tag: "iteration", w4d: "I change one value based on what I saw and test again.", w4Alt: "Animation: a slider narrows the gap between two platforms",
-      w5: "Level design", w5tag: "blockout", w5d: "Space and pacing first, no art: where the player starts, rests and gets tested (the curve below).", w5Alt: "Level plan traced from start to boss with its pacing curve",
+      intro: "Each test chamber shows one part of my process with a simple animation. They are illustrative diagrams, not a specific project.",
+      w1: "1 · Question", w1tag: "hypothesis", w1d: "I start with a concrete question: what do I want the player to do or feel.", w1Alt: "Animation: a question is typed and possible answers appear",
+      w2: "2 · Prototype", w2tag: "test chamber", w2d: "I build the minimum to touch the idea: grey panels and basic rules.", w2Alt: "Animation: grey panels appear and a Companion Cube hops across them",
+      w3: "3 · Playtest", w3tag: "test subject", w3d: "Someone else plays it and I watch where they get stuck, without explaining anything.", w3Alt: "Animation: a cube runs the level and gets stuck at an obstacle while someone watches",
+      w4: "4 · Adjust", w4tag: "calibration", w4d: "I change one value based on what I saw and test again.", w4Alt: "Animation: a slider narrows the gap between two platforms",
+      w5: "Level design", w5tag: "blueprint", w5d: "Space and pacing first, no art: where the player starts, rests and gets tested (the curve below).", w5Alt: "Level blueprint traced from start to turret with its pacing curve",
       w6: "Narrative", w6tag: "branches", w6d: "Each choice opens branches with consequences: I write it as a graph before writing a single line.", w6Alt: "Dialogue graph lighting up from the decision to both endings",
-      start: "Start", check: "Checkpoint", key: "Key", boss: "Boss",
+      start: "Start", check: "Checkpoint", key: "Key", boss: "Turret",
       n0: "Start", n1: "Trust him?", n2: "Yes", n3: "No", n4: "Ending A", n5: "Ending B"
     }
   };
@@ -5371,26 +5717,26 @@ function setupFloatingPhysics() {
       reset: "Restablecer los cambios de esta ventana", lockedPlay: "Sal del modo edición para reproducir la animación",
       hints: [
         "Haz clic en una respuesta para elegirla.",
-        "Clic para colocar o borrar bloques (también en el suelo). El cubo lo prueba solo.",
-        "Observa al jugador y anota dónde se atasca; luego arréglalo y vuelve a probar.",
+        "Clic para colocar o borrar paneles (también en el suelo). El cubo lo prueba solo.",
+        "Observa al cubo y anota dónde se atasca; luego arréglalo y vuelve a probar.",
         "Arrastra el deslizador: ¿llega el cubo a saltar el hueco?",
         "Elige una pieza y haz clic en el plano. Arrastra para moverla; clic sobre una pieza para borrarla.",
         "Haz clic en «Sí» o «No» para seguir esa rama."
       ],
-      pieces: { start: "Inicio", check: "Checkpoint", boss: "Jefe" },
+      pieces: { start: "Inicio", check: "Checkpoint", boss: "Torreta" },
       p3: {
         find: "Observa al cubo: va a atascarse con algo del nivel.",
-        stuck: "¡Atascado! Haz clic en el muro rojo para anotar el problema.",
+        stuck: "¡Atascado! Haz clic en el muro naranja para anotar el problema.",
         wait: "Espera un momento: el cubo todavía está corriendo.",
-        miss: "Haz clic sobre el muro rojo, que es lo que lo bloquea.",
+        miss: "Haz clic sobre el muro naranja, que es lo que lo bloquea.",
         found: "Anotado. Ahora haz clic otra vez en el muro para bajarlo.",
-        foundHint: "Haz clic en el muro rojo para bajarlo y poder saltarlo.",
+        foundHint: "Haz clic en el muro naranja para bajarlo y poder saltarlo.",
         retest: "Arreglado. Vuelve a probar…",
-        fixed: "¡Funciona! Nuevo nivel, nueva prueba.",
+        fixed: "¡Funciona! Nueva cámara, nueva prueba.",
         complete: "¡Playtest completo! Has encontrado y arreglado todos los atascos.",
         score: "Arreglados",
         reward: "Playtest superado: +3 monedas",
-        names: { wall: "Muro", gap: "Salto", boss: "Jefe" },
+        names: { wall: "Muro", gap: "Salto", boss: "Torreta" },
         gap: {
           find: "Observa al cubo: va a intentar saltar un hueco.",
           stuck: "¡Se cae! El salto no llega. Haz clic en el hueco para anotar el problema.",
@@ -5400,20 +5746,20 @@ function setupFloatingPhysics() {
           retest: "Arreglado. Vuelve a probar…"
         },
         boss: {
-          find: "Observa al cubo: se va a enfrentar al jefe.",
-          stuck: "¡El jefe lo derrota! Haz clic en el jefe para anotar el problema.",
-          miss: "Haz clic sobre el jefe, es lo que lo derrota.",
-          found: "Anotado. Haz clic otra vez en el jefe para bajarle la vida y frenar su ataque.",
-          foundHint: "Haz clic en el jefe para bajarle la vida y frenar su ataque.",
-          retest: "Jefe ajustado. Vuelve a probar…"
+          find: "Observa al cubo: va a cruzar el campo de visión de una torreta.",
+          stuck: "¡La torreta lo abate! Haz clic en la torreta para anotar el problema.",
+          miss: "Haz clic sobre la torreta, es lo que lo abate.",
+          found: "Anotado. Haz clic otra vez en la torreta para reducirle la vida y frenar su cadencia.",
+          foundHint: "Haz clic en la torreta para reducirle la vida y frenar su cadencia.",
+          retest: "Torreta ajustada. Vuelve a probar…"
         }
       },
       p5: {
         tension: "TENSIÓN →", clear: "Limpiar",
         empty: "Coloca primero el Inicio del nivel.",
         noStart: "Falta el Inicio: marca dónde empieza el jugador.",
-        noBoss: "Falta el Jefe: es el final del recorrido.",
-        order: "El Jefe debe ir a la derecha del Inicio.",
+        noBoss: "Falta la Torreta: es el final del recorrido.",
+        order: "La Torreta debe ir a la derecha del Inicio.",
         ok: "¡Nivel listo! Añade Checkpoints y mira cómo cambia la curva."
       }
     },
@@ -5423,26 +5769,26 @@ function setupFloatingPhysics() {
       reset: "Reset this window's changes", lockedPlay: "Leave edit mode to play the animation",
       hints: [
         "Click an answer to pick it.",
-        "Click to place or erase blocks (ground too). The cube tests it on its own.",
-        "Watch the player and note where they get stuck; then fix it and retest.",
+        "Click to place or erase panels (ground too). The cube tests it on its own.",
+        "Watch the cube and note where it gets stuck; then fix it and retest.",
         "Drag the slider: can the cube clear the gap?",
         "Pick a piece and click the plan. Drag to move it; click a piece to delete it.",
         "Click “Yes” or “No” to follow that branch."
       ],
-      pieces: { start: "Start", check: "Checkpoint", boss: "Boss" },
+      pieces: { start: "Start", check: "Checkpoint", boss: "Turret" },
       p3: {
         find: "Watch the cube: it's going to get stuck on something.",
-        stuck: "Stuck! Click the red wall to note the problem.",
+        stuck: "Stuck! Click the orange wall to note the problem.",
         wait: "Hold on: the cube is still running.",
-        miss: "Click the red wall, that's what blocks it.",
+        miss: "Click the orange wall, that's what blocks it.",
         found: "Noted. Now click the wall again to lower it.",
-        foundHint: "Click the red wall to lower it so it can be jumped.",
+        foundHint: "Click the orange wall to lower it so it can be jumped.",
         retest: "Fixed. Retesting…",
-        fixed: "It works! New level, new test.",
+        fixed: "It works! New chamber, new test.",
         complete: "Playtest complete! You found and fixed every blocker.",
         score: "Fixed",
         reward: "Playtest cleared: +3 coins",
-        names: { wall: "Wall", gap: "Jump", boss: "Boss" },
+        names: { wall: "Wall", gap: "Jump", boss: "Turret" },
         gap: {
           find: "Watch the cube: it's going to try to jump a gap.",
           stuck: "It falls! The jump doesn't reach. Click the gap to note the problem.",
@@ -5452,20 +5798,20 @@ function setupFloatingPhysics() {
           retest: "Fixed. Retesting…"
         },
         boss: {
-          find: "Watch the cube: it's about to face the boss.",
-          stuck: "The boss defeats it! Click the boss to note the problem.",
-          miss: "Click the boss, that's what defeats it.",
-          found: "Noted. Click the boss again to lower its health and slow its attack.",
-          foundHint: "Click the boss to lower its health and slow its attack.",
-          retest: "Boss tuned. Retesting…"
+          find: "Watch the cube: it's about to cross a turret's line of sight.",
+          stuck: "The turret shoots it down! Click the turret to note the problem.",
+          miss: "Click the turret, that's what shoots it down.",
+          found: "Noted. Click the turret again to lower its health and slow its fire rate.",
+          foundHint: "Click the turret to lower its health and slow its fire rate.",
+          retest: "Turret tuned. Retesting…"
         }
       },
       p5: {
         tension: "TENSION →", clear: "Clear",
         empty: "Place the level Start first.",
         noStart: "Start is missing: mark where the player begins.",
-        noBoss: "Boss is missing: it's the end of the route.",
-        order: "The Boss must be to the right of the Start.",
+        noBoss: "Turret is missing: it's the end of the route.",
+        order: "The Turret must be to the right of the Start.",
         ok: "Level ready! Add Checkpoints and watch the curve change."
       }
     }
@@ -5501,7 +5847,7 @@ function setupFloatingPhysics() {
       node: g,
       show: function (ok) {
         var c = ok ? "#b8d96b" : "#ff6b4a";
-        t.textContent = ok ? "CLEAR" : "FAIL"; t.setAttribute("fill", c); r.setAttribute("stroke", c);
+        t.textContent = ok ? "PASSED" : "FAILED"; t.setAttribute("fill", c); r.setAttribute("stroke", c);
         g.style.display = "";
         inner.style.animation = "none"; void inner.getBoundingClientRect(); inner.style.animation = "";
       },
@@ -5598,7 +5944,7 @@ function setupFloatingPhysics() {
       return out;
     }
     function put(cx, cy, pop) {
-      var r = el("rect", { class: "ed-keep" + (pop ? " ed-pop" : ""), x: cx * CELL + 0.5, y: OY + cy * CELL + 0.5, width: CELL - 1, height: CELL - 1, fill: cy < GROUND ? "#d9d6cf" : "#b9b8b3" });
+      var r = el("rect", { class: "ed-keep p-floor" + (pop ? " ed-pop" : ""), x: cx * CELL + 0.5, y: OY + cy * CELL + 0.5, width: CELL - 1, height: CELL - 1, fill: "#f7f8f4", stroke: "#111820", "stroke-width": 1 });
       svg.insertBefore(r, ghost);
       cells[cx + "," + cy] = { cx: cx, cy: cy, el: r };
     }
@@ -5779,9 +6125,9 @@ function setupFloatingPhysics() {
         });
         pupil = svg.querySelector(".t-pupil");
         parts = []; hearts = [];
-        gA = mk({ fill: "#b9b8b3" }); gB = mk({ fill: "#b9b8b3" });
+        gA = mk({ class: "p-floor", fill: "#f7f8f4", stroke: "#111820", "stroke-width": 1 }); gB = mk({ class: "p-floor", fill: "#f7f8f4", stroke: "#111820", "stroke-width": 1 });
         wallEl = mk({ fill: "#ff6b4a" });
-        bossEl = mk({ fill: "#ff6b4a", stroke: "#111820", "stroke-width": 1 });
+        bossEl = mk({ class: "pt-turret", fill: "#ff6b4a" });
         bossBg = mk({ fill: "#33414d" }); bossFill = mk({ fill: "#ff6b4a" });
         for (var h = 0; h < HEARTS; h++) hearts.push(mk({ x: 26 + h * 14, y: 66, width: 10, height: 6, fill: "#b8d96b" }));
         stamp = makeStamp(svg, 150, 64);
@@ -5879,7 +6225,7 @@ function setupFloatingPhysics() {
     var xs = []; for (var x = 10; x <= 370; x += 10) xs.push(x);
     var KINDS = ["start", "check", "boss"];
     var AMP = { start: 8, check: 14, boss: -34 };
-    var LIMIT = { start: 1, check: 3, boss: 1 };
+    var LIMIT = { start: 1, check: 3, boss: 2 };
     var items = [], piece = "start", tween = 0, drag = null, route = null, axis = null, statusKey = "empty";
     function baseY(x) {
       for (var i = 0; i < base.length - 1; i++) {
@@ -5901,7 +6247,7 @@ function setupFloatingPhysics() {
       var lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), rg = Math.max(hi - lo, 12), out = "";
       a.forEach(function (y, i) {
         var k = clamp(1 - (y - lo) / rg / 0.4, 0, 1); k = k * k * (3 - 2 * k);
-        var c = [0, 1, 2].map(function (j) { var g = [184, 217, 107][j], r = [255, 107, 74][j]; return Math.round(g + (r - g) * k); });
+        var c = [0, 1, 2].map(function (j) { var g = [255, 226, 122][j], r = [247, 3, 3][j]; return Math.round(g + (r - g) * k); });
         out += '<stop offset="' + ((xs[i] - 10) / 360).toFixed(4) + '" stop-color="rgb(' + c.join(",") + ')"/>';
       });
       grad.innerHTML = out;
@@ -5966,7 +6312,7 @@ function setupFloatingPhysics() {
       var g = el("g", { class: "ed-pc", transform: "translate(" + x + "," + y + ")" }, svg);
       var i = el("g", { class: "ed-keep ed-pop" }, g);
       var lab = el("text", { y: -12, "text-anchor": "middle", "font-size": 8, "font-family": MONO, fill: "#f7f3ec" }, i);
-      if (kind === "boss") el("rect", { x: -7, y: -7, width: 14, height: 14, fill: "#ff6b4a", stroke: "#b8d96b", "stroke-width": 1.5 }, i);
+      if (kind === "boss") el("rect", { class: "pt-turret", x: -8, y: -8, width: 16, height: 16, fill: "#ff6b4a" }, i);
       else el("circle", { r: 7, fill: kind === "start" ? "#b8d96b" : "#ff6b4a", stroke: kind === "start" ? "#f7f3ec" : "#b8d96b", "stroke-width": 1.5 }, i);
       return { g: g, label: lab };
     }
@@ -6198,443 +6544,569 @@ function setupFloatingPhysics() {
 })();
 
 
-// 31. RECONOCIMIENTOS · Estantería con físicas (bilingüe ES/EN).
-//     Usa el array `awards` (imágenes, títulos, descripciones y enlaces originales).
+// 31. RECONOCIMIENTOS · Torre de premios (columnas con gravedad; ratón, dedo y teclado).
+/* Reto: cada partida muestra una silueta por columnas. Los 8 premios se distribuyen
+   en columnas; arrastra cualquiera a cualquier otra columna y los premios superiores
+   bajan por gravedad. Sin física imprecisa: es jugable con el dedo en móvil. */
 
 (() => {
   "use strict";
 
   if (typeof awards === "undefined") return;
 
+  const COUNT = Math.min(8, awards.length);
+  const columnsForViewport = () => window.matchMedia("(max-width: 760px)").matches ? 4 : 10;
+  let COLS = columnsForViewport(); // 10 columnas en escritorio; 4 en móvil
+  const ROWS = 5;      // filas visibles del tablero
+  const MAXH = ROWS;   // una columna puede llenarse hasta el borde superior
+  const FLOOR = 18;    // grosor del suelo
+  const DRAG_PX = 6;   // umbral clic / arrastre
+
+  /* Siluetas = altura de cada columna (suman 8, sin voladizos). */
+  const SHAPES = [
+    { id: "stairs", name: { es: "Escalera", en: "Staircase" }, h: [3, 2, 2, 1] },
+    { id: "pyramid", name: { es: "Pirámide", en: "Pyramid" }, h: [1, 2, 3, 2] },
+    { id: "towers", name: { es: "Dos torres", en: "Two towers" }, h: [3, 1, 1, 3] },
+    { id: "pagoda", name: { es: "Pagoda", en: "Pagoda" }, h: [1, 3, 3, 1] },
+    { id: "wall", name: { es: "Muro", en: "Wall" }, h: [2, 2, 2, 2] },
+    { id: "tower", name: { es: "Torre", en: "Tower" }, h: [0, 4, 4, 0] },
+    { id: "ramp", name: { es: "Rampa", en: "Ramp" }, h: [4, 2, 1, 1] },
+  ];
+
   const COPY = {
     es: {
-      title: "Estantería<br><em>con físicas.</em>",
-      intro: "Mis trofeos, ordenados en sus baldas. Si te apetece, agárralos y suéltalos: la gravedad hace el resto. Pulsa uno para leer su ficha.",
-      hintMouse: "Arrastra y suelta · clic para ver la ficha",
-      hintTouch: "Mantén pulsado para arrastrar · toca para ver la ficha",
-      reset: "Ordenar estantería",
-      empty: "Selecciona un trofeo para ver qué logré y en qué contexto.",
-      kicker: "Reconocimiento",
-      link: "Visitar página externa",
+      title: "Torre<br><em>de premios.</em>",
+      intro: "Cada partida te propone una figura: mira la silueta del fondo y mueve los 8 premios entre columnas hasta que la pila la copie. Pulsa un premio para ver su ficha.",
+      hintMouse: "Arrastra un premio a cualquier columna: se apila encima · pulsa sin arrastrar para ver su ficha",
+      hintTouch: "Arrastra un premio con el dedo a cualquier columna · toca sin arrastrar para ver su ficha",
+      hintKey: "Teclado: flechas eligen el premio más próximo · Enter abre la ficha · Espacio agarra/suelta; al agarrar, ← → cambian de columna · Esc cancela",
+      floors: "Cubos en su sitio", reset: "Nueva partida",
+      kicker: "Reconocimiento", link: "Visitar página externa", close: "Cerrar ficha",
+      stage: "Zona de juego: mueve los premios a cualquier columna para copiar la figura",
+      done: "¡FIGURA COMPLETA!",
+      reward: "🏗️ Figura completa: +10 monedas",
+      faceLabel: (t) => `${t}. Pulsa para ver la ficha; arrastra a cualquier columna; Espacio para agarrarlo con el teclado.`,
+      floorsMsg: (n) => `Figura «${shapeName()}»: ${n} de ${goal()} cubos en su sitio.`,
+      grabbed: (t) => `${t} agarrado. Flechas ← → para elegir columna, Espacio para soltar.`,
+      dropped: (t) => `${t} soltado.`,
+      restarted: () => `Nueva figura: «${shapeName()}».`,
     },
     en: {
-      title: "Shelf<br><em>with physics.</em>",
-      intro: "My trophies, tidy on their shelves. If you feel like it, grab them and let go: gravity does the rest. Click one to read its card.",
-      hintMouse: "Drag and drop · click to see the card",
-      hintTouch: "Press and hold to drag · tap to see the card",
-      reset: "Tidy up shelf",
-      empty: "Select a trophy to see what I achieved and in what context.",
-      kicker: "Recognition",
-      link: "Visit external page",
+      title: "Tower<br><em>of awards.</em>",
+      intro: "Each round gives you a figure: check the silhouette in the background and move the 8 awards between columns until the stack copies it. Click an award to read its card.",
+      hintMouse: "Drag an award to any column: it stacks on top · click without dragging to see its card",
+      hintTouch: "Drag an award with your finger to any column · tap without dragging to see its card",
+      hintKey: "Keyboard: arrows select the nearest award in that direction · Enter opens its card · Space grabs/drops; while held, ← → change columns · Esc cancels",
+      floors: "Blocks in place", reset: "New game",
+      kicker: "Recognition", link: "Visit external page", close: "Close card",
+      stage: "Play area: move awards to any column to copy the figure",
+      done: "FIGURE COMPLETE!",
+      reward: "🏗️ Figure complete: +10 coins",
+      faceLabel: (t) => `${t}. Press to see the card; drag to any column; Space to grab it with the keyboard.`,
+      floorsMsg: (n) => `Figure “${shapeName()}”: ${n} of ${goal()} blocks in place.`,
+      grabbed: (t) => `${t} grabbed. Use ← → to pick a column, Space to drop.`,
+      dropped: (t) => `${t} dropped.`,
+      restarted: () => `New figure: “${shapeName()}”.`,
     },
   };
 
-  const root = document.getElementById("awards");
-  const stage = document.getElementById("shelf-stage");
-  const detail = document.getElementById("shelf-detail");
-  const resetBtn = document.getElementById("shelf-reset");
-  if (!root || !stage || !detail || !resetBtn) return;
-  const planks = stage.querySelector(".shelf-planks");
-
-  /* Ajustes de la física */
-  const GAP = 18, PAD = 18;
-  const GRAVITY = 0.65;         // aceleración hacia abajo por frame
-  const AIR = 0.995;            // rozamiento horizontal en el aire
-  const GROUND_FRICTION = 0.86; // rozamiento al deslizar sobre una balda
-  const BOUNCE_Y = 0.22;        // rebote vertical al caer
-  const WALL_BOUNCE = 0.65;
-  const HIT_BOUNCE = 0.8;
-  const SLEEP_SPEED = 0.12;
-  const MAX_SPEED = 35;
-  const MAX_W = 330;          // ancho máximo de cada trofeo
-  const PLANK_SPACE = 46;     // hueco bajo cada balda (para los soportes)
+  const byId = (id) => document.getElementById(id);
+  const root = byId("awards");
+  const stage = byId("shelf-stage");
+  const resetBtn = byId("shelf-reset");
+  const countEl = byId("tw-count");
+  const pipsEl = byId("tw-pips");
+  const msgEl = byId("tw-msg");
+  const cabinet = byId("shelf-cabinet");
+  if (!root || !stage || !resetBtn || !countEl || !pipsEl || !msgEl || !cabinet) return;
 
   const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
+  const C = () => COPY[lang()];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const T = (text) => (lang() === "en" ? (translations[text] || text) : text);
-  const descOf = (a) =>
-    lang() === "en" ? (awardDescriptions[a.title] || a.description) : a.description;
+  const descOf = (a) => (lang() === "en" ? (awardDescriptions[a.title] || a.description) : a.description);
+  const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const reduced = () => !!(mq && mq.matches);
+  const mk = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
+  const game = () => window.pmmGame;
 
-  let W = 300, H = 290, stageW = 0, stageH = 0, zTop = 2, selected = null;
-  let plankTops = [];   // y de la cara superior de cada balda
+  /* ---------- Estado ---------- */
+  let shape = null, target = Array(COLS).fill(0);
+  let blocks = [];
+  let stacks = Array.from({ length: COLS }, () => []);
+  let colEls = [];
+  let floorEl = null, ghost = null, detail = null;
+  let openIdx = -1;
+  let W = 0, H = 0, S = 0, x0 = 0, floorY = 0;
+  let ready = false, won = false, zTop = 10;
+  let drag = null, kb = null;
 
-  const trophyHTML = (a) =>
-    `<img class="shelf-trophy-img" src="${esc(a.image)}" alt="" draggable="false" decoding="async">` +
-    `<span class="shelf-trophy-copy">` +
-      `<span class="shelf-trophy-title">${esc(T(a.title))}</span>` +
-      `<span class="shelf-trophy-event">${esc(T(a.category))}</span>` +
-    `</span>`;
+  const goal = () => target.reduce((a, b) => a + b, 0);
+  const shapeName = () => (shape ? shape.name[lang()] : "");
 
-  const bodies = awards.map((a, i) => {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = "shelf-trophy";
-    el.setAttribute("aria-pressed", "false");
-    el.setAttribute("aria-controls", "shelf-detail");
-    el.innerHTML = trophyHTML(a);
-    stage.appendChild(el);
-    return { i, el, data: a, x: 0, y: 0, hx: 0, hy: 0, vx: 0, vy: 0,
-             awake: false, grounded: false, drag: false, moved: false, homing: null, lm: 0 };
-  });
+  /* ---------- DOM ---------- */
+  function buildDom() {
+    floorEl = mk("div", "tw-floor");
+    floorEl.setAttribute("aria-hidden", "true");
+    ghost = mk("div", "tw-ghost");
+    ghost.setAttribute("role", "img");
+    colEls = Array.from({ length: COLS }, () => {
+      const col = mk("div", "tw-col");
+      col.setAttribute("aria-hidden", "true");
+      return col;
+    });
+    blocks = awards.slice(0, COUNT).map((data, i) => {
+      const el = mk("button", "tw-block");
+      el.type = "button";
+      el.dataset.i = String(i);
+      el.dataset.tone = String(i % 8);
+      el.innerHTML =
+        `<span class="tw-inner">` +
+          `<span class="tw-pic"><img src="${esc(data.image)}" alt="" draggable="false" decoding="async"></span>` +
+          `<span class="tw-cap"><span class="tw-title"></span></span>` +
+        `</span>`;
+      return {
+        i, el, data,
+        titleEl: el.querySelector(".tw-title"),
+        x: 0, y: -999, col: 0, row: 0, origCol: 0, dragging: false,
+      };
+    });
+    stage.replaceChildren(floorEl, ...colEls, ghost, ...blocks.map((b) => b.el));
 
-  /* Ficha inferior: misma información que tenía la ventana (imagen, título,
-     descripción y enlace), con la imagen al lado del texto. */
+    detail = byId("tw-detail");
+    if (!detail) {
+      detail = mk("section", "tw-detail");
+      detail.id = "tw-detail";
+      cabinet.insertAdjacentElement("afterend", detail);
+    }
+    detail.hidden = true;
+    detail.tabIndex = -1;
+    detail.setAttribute("aria-live", "polite");
+  }
+
+  function paintBlock(b) {
+    const c = C(), t = T(b.data.title);
+    b.titleEl.textContent = t;
+    b.el.setAttribute("aria-label", c.faceLabel(t));
+  }
+
+  /* ---------- Geometría ---------- */
+  function measure() {
+    const w = stage.clientWidth;
+    if (!w) return false;
+    const vh = window.innerHeight || 800;
+    S = clamp(Math.min(Math.floor(w / COLS), Math.floor((vh * 0.96 - FLOOR) / ROWS)), 62, 220);
+    W = w;
+    x0 = Math.round((w - COLS * S) / 2);
+    floorY = ROWS * S;
+    H = floorY + FLOOR;
+    stage.style.setProperty("--S", S + "px");
+    stage.style.setProperty("--gx", x0 + "px");
+    stage.style.setProperty("--gy", "0px");
+    stage.style.height = H + "px";
+    colEls.forEach((col, i) => {
+      col.style.left = x0 + i * S + "px";
+      col.style.width = S + "px";
+      col.style.height = floorY + "px";
+    });
+    renderGhost();
+    return true;
+  }
+
+  function renderGhost() {
+    if (!ghost) return;
+    ghost.replaceChildren();
+    target.forEach((h, c) => {
+      for (let r = 0; r < h; r++) {
+        const d = mk("i");
+        d.dataset.c = String(c);
+        d.dataset.r = String(r);
+        d.style.cssText = `left:${x0 + c * S}px;top:${floorY - (r + 1) * S}px;width:${S}px;height:${S}px`;
+        ghost.appendChild(d);
+      }
+    });
+    ghost.setAttribute("aria-label", (lang() === "en" ? "Target figure: " : "Figura objetivo: ") + shapeName());
+    paintGhost();
+  }
+
+  function paintGhost() {
+    ghost.querySelectorAll("i").forEach((d) => {
+      const c = Number(d.dataset.c), r = Number(d.dataset.r);
+      d.classList.toggle("is-ok", r < stacks[c].length);
+    });
+  }
+
+  function setPos(b, x, y) {
+    b.x = x; b.y = y;
+    b.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+  }
+
+  function layout() {
+    stacks.forEach((stack, c) => stack.forEach((b, r) => {
+      b.col = c; b.row = r;
+      if (b.dragging) return;
+      setPos(b, x0 + c * S, floorY - (r + 1) * S);
+    }));
+  }
+
+  function layoutInstant() {
+    stage.classList.add("is-instant");
+    layout();
+    void stage.offsetWidth;
+    stage.classList.remove("is-instant");
+  }
+
+  /* ---------- Reglas ---------- */
+  const filled = () => target.reduce((n, height, col) => n + Math.min(height, stacks[col].length), 0);
+  const isSolved = () => target.every((height, col) => stacks[col].length === height);
+
+  function pickShape() {
+    const pool = SHAPES.filter((s) => !shape || s.id !== shape.id);
+    shape = pool[Math.floor(Math.random() * pool.length)];
+    const flip = Math.random() < 0.5;
+    const heights = flip ? [...shape.h].reverse() : [...shape.h];
+    target = Array(COLS).fill(0);
+    const start = Math.floor((COLS - heights.length) / 2);
+    heights.forEach((height, i) => { target[start + i] = height; });
+  }
+
+  function distribute() {
+    do {
+      stacks = Array.from({ length: COLS }, () => []);
+      const order = [...blocks].sort(() => Math.random() - 0.5);
+      order.forEach((b) => {
+        const free = stacks.map((stack, col) => (stack.length < MAXH ? col : -1)).filter((col) => col >= 0);
+        stacks[free[Math.floor(Math.random() * free.length)]].push(b);
+      });
+    } while (isSolved());
+  }
+
+  function spawn() {
+    closeDetail({ back: false });
+    pickShape();
+    distribute();
+    measure();
+    won = false;
+    root.classList.remove("is-complete");
+    stage.classList.remove("is-complete");
+    blocks.forEach((b) => { b.dragging = false; b.el.classList.remove("is-dragging", "is-grabbed"); });
+    drag = null; kb = null;
+    clearTargets();
+
+    /* caen desde arriba, escalonados */
+    stage.classList.add("is-instant");
+    stacks.forEach((stack, col) => stack.forEach((b) => setPos(b, x0 + col * S, -S * (1.5 + b.i * 0.5))));
+    void stage.offsetWidth;
+    stage.classList.remove("is-instant");
+    blocks.forEach((b) => { b.el.style.transitionDelay = reduced() ? "0ms" : b.i * 70 + "ms"; });
+    layout();
+    setTimeout(() => blocks.forEach((b) => { b.el.style.transitionDelay = ""; }), 1100);
+
+    updateHud();
+    msgEl.textContent = C().floorsMsg(filled());
+  }
+
+  function updateHud() {
+    const f = filled();
+    countEl.textContent = String(f);
+    [...pipsEl.children].forEach((p, k) => p.classList.toggle("is-on", k < f));
+    paintGhost();
+    if (won && f < goal()) {
+      won = false;
+      root.classList.remove("is-complete");
+      stage.classList.remove("is-complete");
+    }
+    return f;
+  }
+
+  function win() {
+    won = true;
+    const c = C();
+    root.classList.add("is-complete");
+    stage.classList.add("is-complete");
+    msgEl.textContent = c.done;
+    const G = game();
+    if (G) {
+      if (G.claim("tower", 10, c.reward)) G.confetti(40);
+      G.unlock("tower");
+    }
+  }
+
+  function afterMove() {
+    const f = updateHud();
+    if (f >= goal() && !won) win();
+    else if (!won) msgEl.textContent = C().floorsMsg(f);
+  }
+
+  /* ---------- Acciones: coger y soltar ---------- */
+  function clearTargets() { colEls.forEach((col) => col.classList.remove("is-target")); }
+  function markTarget(col) { colEls.forEach((element, i) => element.classList.toggle("is-target", i === col)); }
+  const colFromX = (cx) => clamp(Math.floor((cx - x0) / S), 0, COLS - 1);
+
+  function lift(b) {
+    b.origCol = b.col;
+    stacks[b.col] = stacks[b.col].filter((item) => item !== b);
+    b.dragging = true;
+    b.el.style.zIndex = String(++zTop);
+    layout(); // gravity pulls down the blocks above
+  }
+
+  function dropAt(b, col) {
+    let dest = clamp(col, 0, COLS - 1);
+    if (stacks[dest].length >= MAXH) {
+      for (let distance = 1; distance < COLS; distance++) {
+        if (dest - distance >= 0 && stacks[dest - distance].length < MAXH) { dest -= distance; break; }
+        if (dest + distance < COLS && stacks[dest + distance].length < MAXH) { dest += distance; break; }
+      }
+    }
+    b.dragging = false;
+    stacks[dest].push(b);
+    b.el.classList.remove("is-dragging", "is-grabbed");
+    clearTargets();
+    layout();
+    msgEl.textContent = C().dropped(T(b.data.title));
+    afterMove();
+  }
+
+  /* ---------- Ficha debajo del juego ---------- */
   function renderDetail(b) {
-    const a = b.data, c = COPY[lang()];
-    detail.classList.add("has-award");
+    const a = b.data, c = C();
     detail.innerHTML =
-      `<div class="shelf-detail-media">` +
-        `<img class="shelf-detail-image" src="${esc(a.image)}" alt="${esc(T(a.title))}">` +
-      `</div>` +
-      `<div class="shelf-detail-body">` +
-        `<p class="shelf-detail-kicker">${esc(c.kicker)}</p>` +
-        `<h3>${esc(T(a.title))}</h3>` +
-        `<p class="shelf-detail-category">${esc(T(a.category))}</p>` +
-        `<p class="shelf-detail-text">${esc(descOf(a))}</p>` +
-        `<a class="shelf-detail-link" href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(c.link)} ↗</a>` +
+      `<button type="button" class="tw-detail-close" aria-label="${esc(c.close)}">×</button>` +
+      `<div class="tw-detail-pic" data-tone="${b.i % 8}"><img src="${esc(a.image)}" alt=""></div>` +
+      `<div class="tw-detail-copy">` +
+        `<p class="tw-detail-kicker">${esc(c.kicker)} · ${String(b.i + 1).padStart(2, "0")}/${String(COUNT).padStart(2, "0")}</p>` +
+        `<h3 class="tw-detail-title">${esc(T(a.title))}</h3>` +
+        `<p class="tw-detail-cat">${esc(T(a.category))}</p>` +
+        `<p class="tw-detail-desc">${esc(descOf(a))}</p>` +
+        `<a class="button button-primary" href="${esc(a.url)}" target="_blank" rel="noreferrer">${esc(c.link)} ↗</a>` +
       `</div>`;
   }
-  function renderEmpty() {
-    detail.classList.remove("has-award");
-    detail.innerHTML = `<p class="shelf-detail-empty">${esc(COPY[lang()].empty)}</p>`;
+
+  function openAward(b, { scroll = true } = {}) {
+    if (!detail) return;
+    openIdx = b.i;
+    renderDetail(b);
+    detail.hidden = false;
+    detail.classList.remove("is-in");
+    void detail.offsetWidth;
+    detail.classList.add("is-in");
+    blocks.forEach((x) => x.el.classList.toggle("is-selected", x === b));
+    if (scroll) {
+      requestAnimationFrame(() => {
+        detail.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+      });
+    }
   }
 
-  /* Textos (se reaplican al cambiar de idioma, porque applyStaticLanguage
-     también escribe en #awards). */
+  function closeDetail({ back = true } = {}) {
+    if (!detail || detail.hidden) return;
+    const b = blocks[openIdx];
+    detail.hidden = true;
+    openIdx = -1;
+    blocks.forEach((x) => x.el.classList.remove("is-selected"));
+    if (back) {
+      cabinet.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "end" });
+      if (b) b.el.focus({ preventScroll: true });
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    if (detail && e.target.closest(".tw-detail-close") && detail.contains(e.target)) closeDetail();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && detail && !detail.hidden && !kb) closeDetail();
+  });
+
+  /* ---------- Puntero (ratón y táctil) ---------- */
+  const local = (e) => {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left - stage.clientLeft, y: e.clientY - r.top - stage.clientTop };
+  };
+
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const el = e.target.closest(".tw-block");
+    if (!el || drag || kb) return;
+    const b = blocks[Number(el.dataset.i)];
+    const p = local(e);
+    drag = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: p.x - b.x, oy: p.y - b.y, started: false };
+    try { stage.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+  });
+
+  stage.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_PX) return;
+      drag.started = true;
+      lift(drag.b);
+      drag.b.el.classList.add("is-dragging");
+      stage.classList.add("is-dragging");
+    }
+    const p = local(e), b = drag.b;
+    const nx = clamp(p.x - drag.ox, 0, W - S);
+    const ny = clamp(p.y - drag.oy, 0, floorY - S);
+    setPos(b, nx, ny);
+    markTarget(colFromX(nx + S / 2));
+  });
+
+  function endPress(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    try { stage.releasePointerCapture(e.pointerId); } catch { /* sin captura */ }
+    const d = drag;
+    drag = null;
+    stage.classList.remove("is-dragging");
+    if (d.started) {
+      dropAt(d.b, cancelled ? d.b.origCol : colFromX(d.b.x + S / 2));
+    } else if (!cancelled && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_PX) {
+      openAward(d.b);
+    }
+  }
+  stage.addEventListener("pointerup", (e) => endPress(e, false));
+  stage.addEventListener("pointercancel", (e) => endPress(e, true));
+  stage.addEventListener("contextmenu", (e) => { if (e.target.closest(".tw-block")) e.preventDefault(); });
+
+  /* ---------- Teclado ---------- */
+  function kbPlace() {
+    setPos(kb.b, x0 + kb.col * S, 0);
+    markTarget(kb.col);
+  }
+  function kbDrop(cancel) {
+    if (!kb) return;
+    const b = kb.b, col = cancel ? b.origCol : kb.col;
+    kb = null;
+    dropAt(b, col);
+  }
+
+  function focusNearestBlock(b, key) {
+    const direction = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: 1 },
+      ArrowDown: { x: 0, y: -1 },
+    }[key];
+    if (!direction) return;
+
+    const candidates = blocks.map((candidate) => {
+      const dx = candidate.col - b.col;
+      const dy = candidate.row - b.row;
+      const forward = dx * direction.x + dy * direction.y;
+      const lateral = Math.abs(dx * direction.y - dy * direction.x);
+      return { candidate, forward, score: forward + lateral * 1.5 + lateral * lateral / (forward + 0.25) };
+    }).filter((item) => item.candidate !== b && item.forward > 0)
+      .sort((a, b2) => a.score - b2.score);
+
+    if (candidates[0]) candidates[0].candidate.el.focus();
+  }
+
+  stage.addEventListener("keydown", (e) => {
+    const el = e.target.closest(".tw-block");
+    if (!el) return;
+    const b = blocks[Number(el.dataset.i)];
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (kb) kbDrop(false); else openAward(b);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      if (kb) kbDrop(false);
+      else if (!drag) {
+        kb = { b, col: b.col };
+        lift(b);
+        b.el.classList.add("is-grabbed");
+        kbPlace();
+        msgEl.textContent = C().grabbed(T(b.data.title));
+      }
+    } else if (e.key === "Escape" && kb) {
+      e.preventDefault();
+      e.stopPropagation();
+      kbDrop(true);
+    } else if (e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      if (kb && kb.b === b) {
+        if (e.key === "ArrowLeft") kb.col = clamp(kb.col - 1, 0, COLS - 1);
+        else if (e.key === "ArrowRight") kb.col = clamp(kb.col + 1, 0, COLS - 1);
+        kbPlace();
+      } else if (!kb) {
+        focusNearestBlock(b, e.key);
+      }
+    }
+  });
+  stage.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); });
+
+  /* ---------- Textos ---------- */
   function applyCopy() {
-    const c = COPY[lang()];
+    const c = C();
     const h2 = root.querySelector("h2");
     const intro = root.querySelector(".section-intro");
     if (h2) h2.innerHTML = c.title;
     if (intro) intro.textContent = c.intro;
     const hm = root.querySelector(".shelf-hint-mouse");
     const ht = root.querySelector(".shelf-hint-touch");
+    const hk = root.querySelector(".tw-hint-key");
     if (hm) hm.textContent = c.hintMouse;
     if (ht) ht.textContent = c.hintTouch;
+    if (hk) hk.textContent = c.hintKey;
+    root.querySelectorAll("[data-tw]").forEach((n) => { n.textContent = c[n.dataset.tw] || n.textContent; });
     resetBtn.textContent = c.reset;
-    bodies.forEach((b) => { b.el.innerHTML = trophyHTML(b.data); });
-    if (selected) renderDetail(selected);
-    else renderEmpty();
+    stage.setAttribute("aria-label", c.stage);
+    if (ghost) ghost.setAttribute("aria-label", (lang() === "en" ? "Target figure: " : "Figura objetivo: ") + shapeName());
+    blocks.forEach(paintBlock);
+    if (openIdx >= 0 && blocks[openIdx]) renderDetail(blocks[openIdx]);
+    if (ready) msgEl.textContent = won ? c.done : c.floorsMsg(filled());
   }
 
-  /* Layout en reposo: pocas columnas = trofeos grandes y más estantes */
-  function layout() {
+  function onResize() {
     const w = stage.clientWidth;
-    if (!w || w === stageW) return;
-    stageW = w;
-
-    const cols = w >= 860 ? 3 : w >= 300 ? 2 : 1;
-    const small = w < 560;
-    W = Math.min(MAX_W, Math.floor((w - GAP * (cols + 1)) / cols));
-    H = Math.round((W - 16) * 2 / 3) + (small ? 84 : 96);
-    stage.style.setProperty("--tw", W + "px");
-    stage.style.setProperty("--th", H + "px");
-
-    const rows = Math.ceil(bodies.length / cols);
-    const rowH = H + PLANK_SPACE;
-    stageH = rows * rowH + PAD;
-    stage.style.height = stageH + "px";
-
-    planks.innerHTML = "";
-    plankTops = [];
-    for (let r = 0; r < rows; r++) {
-      const top = PAD + r * rowH + H;      // los trofeos se apoyan justo aquí
-      const p = document.createElement("div");
-      p.className = "shelf-plank";
-      p.style.top = top + "px";
-      planks.appendChild(p);
-      plankTops.push(top);
+    if (!w) return;
+    const nextCols = columnsForViewport();
+    if (ready && nextCols !== COLS) {
+      if (drag) { drag.b.dragging = false; drag = null; }
+      if (kb) { kb.b.dragging = false; kb = null; }
+      stage.classList.remove("is-dragging");
+      COLS = nextCols;
+      stacks = Array.from({ length: COLS }, () => []);
+      colEls = Array.from({ length: COLS }, () => {
+        const col = mk("div", "tw-col");
+        col.setAttribute("aria-hidden", "true");
+        return col;
+      });
+      stage.replaceChildren(floorEl, ...colEls, ghost, ...blocks.map((b) => b.el));
+      shape = null;
+      spawn();
+      return;
     }
-
-    bodies.forEach((b, k) => {
-      const row = Math.floor(k / cols), idx = k % cols;
-      const inRow = Math.min(cols, bodies.length - row * cols);
-      const total = inRow * W + (inRow - 1) * GAP;
-      b.hx = (w - total) / 2 + idx * (W + GAP) + W / 2;
-      b.hy = PAD + row * rowH + H / 2;
-      if (!b.moved && !b.homing) { b.x = b.hx; b.y = b.hy; }
-      else { b.x = clamp(b.x, W / 2, w - W / 2); b.y = clamp(b.y, H / 2, stageH - H / 2); }
-    });
-    render();
-    if (bodies.some((b) => b.moved)) wake();   // por si alguna balda se ha movido
-  }
-
-  function render() {
-    bodies.forEach((b) => {
-      const tilt = (b.awake && !b.grounded) || b.drag ? clamp(b.vx * 1.4, -12, 12) : 0;
-      b.el.style.transform =
-        `translate3d(${(b.x - W / 2).toFixed(1)}px, ${(b.y - H / 2).toFixed(1)}px, 0) rotate(${tilt.toFixed(1)}deg)`;
-    });
-  }
-
-  /* Bucle: solo corre mientras algo se mueve */
-  let raf = 0, last = 0;
-  function wake() {
-    if (raf) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
-  }
-  function tick(now) {
-    const dt = Math.min(2, (now - last) / 16.667);
-    last = now;
-    step(dt, now);
-    render();
-    raf = bodies.some((b) => b.awake || b.drag || b.homing) ? requestAnimationFrame(tick) : 0;
-  }
-
-  /* Aterriza sobre una balda, el suelo u otro trofeo */
-  function land(b) {
-    if (b.vy > 3) b.vy = -b.vy * BOUNCE_Y;
-    else b.vy = 0;
-    b.grounded = true;
-  }
-
-  function step(dt, now) {
-    const hw = W / 2, hh = H / 2;
-
-    /* 1. Movimiento con gravedad */
-    bodies.forEach((b) => {
-      if (b.homing) {
-        const h = b.homing;
-        const p = clamp((now - h.t0) / h.dur, 0, 1);
-        const e = 1 - Math.pow(1 - p, 3);
-        b.x = h.fx + (b.hx - h.fx) * e;
-        b.y = h.fy + (b.hy - h.fy) * e;
-        b.grounded = false;
-        if (p >= 1) { b.homing = null; b.moved = false; b.awake = false; b.vx = b.vy = 0; }
-        return;
-      }
-      if (b.drag) {
-        if (now - b.lm > 50) { b.vx *= 0.5; b.vy *= 0.5; }
-        b.grounded = false;
-        return;
-      }
-      if (!b.awake) return;
-
-      b.grounded = false;
-      b.vy += GRAVITY * dt;
-      const prevBottom = b.y + hh;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.vx *= Math.pow(AIR, dt);
-
-      /* paredes laterales y techo */
-      if (b.x < hw) { b.x = hw; b.vx = Math.abs(b.vx) * WALL_BOUNCE; }
-      else if (b.x > stageW - hw) { b.x = stageW - hw; b.vx = -Math.abs(b.vx) * WALL_BOUNCE; }
-      if (b.y < hh) { b.y = hh; b.vy = Math.abs(b.vy) * WALL_BOUNCE; }
-
-      /* baldas: solo se aterriza viniendo desde arriba (se pueden atravesar al subir) */
-      if (b.vy >= 0) {
-        const bottom = b.y + hh;
-        for (let k = 0; k < plankTops.length; k++) {
-          const top = plankTops[k];
-          if (prevBottom <= top + 1 && bottom >= top) { b.y = top - hh; land(b); break; }
-        }
-      }
-      /* suelo */
-      if (b.y > stageH - hh) { b.y = stageH - hh; land(b); }
-
-      if (b.grounded) b.vx *= Math.pow(GROUND_FRICTION, dt);
-    });
-
-    /* 2. Si a un trofeo en reposo le quitan el apoyo, vuelve a caer */
-    const supported = (b) => {
-      const bottom = b.y + hh;
-      if (bottom >= stageH - 1.5) return true;
-      for (let k = 0; k < plankTops.length; k++) {
-        if (Math.abs(bottom - plankTops[k]) <= 1.5) return true;
-      }
-      return bodies.some((o) => o !== b && !o.drag && !o.homing && (!o.awake || o.grounded) &&
-        Math.abs(o.x - b.x) < W - 2 && Math.abs(bottom - (o.y - hh)) <= 1.5);
-    };
-    bodies.forEach((b) => {
-      if (b.awake || b.drag || b.homing) return;
-      if (!supported(b)) { b.awake = true; b.grounded = false; b.moved = true; b.vx = b.vy = 0; }
-    });
-
-    /* 3. Colisiones entre trofeos (rectángulos) */
-    for (let i = 0; i < bodies.length; i++) {
-      for (let j = i + 1; j < bodies.length; j++) {
-        const a = bodies[i], b = bodies[j];
-        if (a.homing || b.homing) continue;
-        if (!a.awake && !a.drag && !b.awake && !b.drag) continue;
-
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const ox = W - Math.abs(dx), oy = H - Math.abs(dy);
-        if (ox <= 0 || oy <= 0) continue;
-
-        if (ox < oy) {
-          /* choque lateral: empujón */
-          const nx = dx < 0 ? -1 : 1;
-          const ia = a.drag ? 0 : 1, ib = b.drag ? 0 : 1;
-          const sum = ia + ib;
-          if (!sum) continue;
-          a.x -= nx * ox * (ia / sum);
-          b.x += nx * ox * (ib / sum);
-
-          const rv = (a.vx - b.vx) * nx;
-          if (rv > 0) {
-            const j2 = ((1 + HIT_BOUNCE) * rv) / sum;
-            a.vx -= j2 * ia * nx;
-            b.vx += j2 * ib * nx;
-          }
-          [a, b].forEach((o) => {
-            if (!o.drag) {
-              o.moved = true; o.awake = true;
-              o.x = clamp(o.x, hw, stageW - hw);
-              const s = Math.hypot(o.vx, o.vy);
-              if (s > MAX_SPEED) { o.vx *= MAX_SPEED / s; o.vy *= MAX_SPEED / s; }
-            }
-          });
-        } else if (!a.drag && !b.drag) {
-          /* uno cae sobre el otro: se apila */
-          const upper = a.y < b.y ? a : b;
-          const lower = upper === a ? b : a;
-          const lowerStatic = !lower.awake || lower.grounded;
-          if (lowerStatic) {
-            upper.y -= oy;
-          } else {
-            upper.y -= oy / 2;
-            lower.y += oy / 2;
-          }
-          const rv = upper.vy - lower.vy;
-          if (rv > 0) {
-            if (lowerStatic) upper.vy = rv > 3 ? -rv * BOUNCE_Y : 0;
-            else {
-              const j2 = (rv * (1 + BOUNCE_Y)) / 2;
-              upper.vy -= j2; lower.vy += j2;
-            }
-          }
-          upper.awake = true; upper.moved = true;
-          if (lowerStatic) upper.grounded = true;
-          else { lower.awake = true; lower.moved = true; }
-          [upper, lower].forEach((o) => {
-            o.y = clamp(o.y, hh, stageH - hh);
-            const s = Math.hypot(o.vx, o.vy);
-            if (s > MAX_SPEED) { o.vx *= MAX_SPEED / s; o.vy *= MAX_SPEED / s; }
-          });
-        }
-      }
+    if (ready && w === W) return;
+    if (!ready) {
+      ready = true;
+      spawn();
+      return;
     }
-
-    /* 4. Dormir los que ya están quietos y apoyados */
-    bodies.forEach((b) => {
-      if (!b.awake || b.drag || b.homing) return;
-      if (b.grounded && Math.hypot(b.vx, b.vy) < SLEEP_SPEED) {
-        b.vx = b.vy = 0; b.awake = false;
-      }
-    });
+    if (drag && drag.started) { dropAt(drag.b, drag.b.origCol); drag = null; stage.classList.remove("is-dragging"); }
+    if (kb) kbDrop(true);
+    measure();
+    layoutInstant();
   }
 
-  function select(b) {
-    selected = b;
-    bodies.forEach((o) => o.el.setAttribute("aria-pressed", String(o === b)));
-    renderDetail(b);
-    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  function init() {
+    buildDom();
+    applyCopy();
+    updateHud();
+
+    resetBtn.addEventListener("click", () => {
+      if (!ready) return;
+      spawn();
+      msgEl.textContent = C().restarted();
+    });
+
+    if ("ResizeObserver" in window) new ResizeObserver(onResize).observe(stage);
+    window.addEventListener("resize", onResize);
+    onResize();
+
+    new MutationObserver(applyCopy).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   }
 
-  /* Interacción: ratón y táctil (en táctil, pulsación larga para arrastrar) */
-  let down = null;
-  const local = (e) => {
-    const r = stage.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-
-  bodies.forEach((b) => {
-    const el = b.el;
-
-    el.addEventListener("pointerdown", (e) => {
-      if (e.button > 0 || down) return;
-      const p = local(e);
-      el._dragged = false;
-      down = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY,
-               ox: p.x - b.x, oy: p.y - b.y,
-               touch: e.pointerType === "touch", armed: e.pointerType !== "touch",
-               started: false, timer: 0 };
-      if (down.touch) {
-        down.timer = setTimeout(() => {
-          if (!down) return;
-          down.armed = true;
-          el.classList.add("is-armed");
-          if (navigator.vibrate) navigator.vibrate(8);
-        }, 200);
-      }
-      try { el.setPointerCapture(e.pointerId); } catch (_) {}
-    });
-
-    el.addEventListener("pointermove", (e) => {
-      if (!down || down.b !== b || e.pointerId !== down.id) return;
-      if (!down.started) {
-        if (Math.hypot(e.clientX - down.sx, e.clientY - down.sy) < 6) return;
-        if (!down.armed) { clearTimeout(down.timer); down = null; return; }
-        down.started = true;
-        el._dragged = true;
-        b.drag = true; b.moved = true; b.homing = null; b.awake = false; b.grounded = false;
-        b.vx = b.vy = 0; b.lm = performance.now();
-        el.style.zIndex = ++zTop;
-        el.classList.add("is-dragging");
-        wake();
-      }
-      const p = local(e), now = performance.now();
-      const nx = clamp(p.x - down.ox, W / 2, stageW - W / 2);
-      const ny = clamp(p.y - down.oy, H / 2, stageH - H / 2);
-      const dt = Math.max(0.5, (now - b.lm) / 16.667);
-      b.vx += ((nx - b.x) / dt - b.vx) * 0.5;
-      b.vy += ((ny - b.y) / dt - b.vy) * 0.5;
-      b.x = nx; b.y = ny; b.lm = now;
-    });
-
-    const end = () => {
-      if (!down || down.b !== b) return;
-      clearTimeout(down.timer);
-      el.classList.remove("is-armed", "is-dragging");
-      if (down.started) {
-        if (performance.now() - b.lm > 70) { b.vx = 0; b.vy = 0; }
-        const s = Math.hypot(b.vx, b.vy);
-        if (s > MAX_SPEED) { b.vx *= MAX_SPEED / s; b.vy *= MAX_SPEED / s; }
-        b.drag = false;
-        b.awake = true;
-        b.grounded = false;
-        wake();
-      }
-      down = null;
-    };
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
-
-    el.addEventListener("click", () => {
-      if (el._dragged) { el._dragged = false; return; }
-      select(b);
-    });
-  });
-
-  /* En táctil, una vez "armado" el arrastre, bloquea el scroll de la página */
-  stage.addEventListener("touchmove", (e) => {
-    if (down && down.touch && down.armed) e.preventDefault();
-  }, { passive: false });
-
-  /* Ordenar estantería: vuelta suave y escalonada */
-  resetBtn.addEventListener("click", () => {
-    const now = performance.now();
-    bodies.forEach((b, k) => {
-      if (b.drag) return;
-      if (!b.moved && !b.awake && !b.homing) return;
-      b.vx = b.vy = 0; b.awake = false;
-      b.homing = { fx: b.x, fy: b.y, t0: now + k * 40, dur: 600 };
-    });
-    wake();
-  });
-
-  /* Arranque, responsive e idioma */
-  if ("ResizeObserver" in window) new ResizeObserver(layout).observe(stage);
-  else window.addEventListener("resize", layout);
-  layout();
-
-  /* Se reaplica tras applyStaticLanguage (que cambia html[lang] en cada cambio de idioma). */
-  new MutationObserver(applyCopy).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  const init = () => { applyCopy(); layout(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
@@ -6950,6 +7422,7 @@ function setupFloatingPhysics() {
     const ready = lineY >= yN && reached.size === STAGES.length;
     goalEl.classList.toggle("is-ready", ready);
     goalCoin.disabled = !ready || !!window.pmmGame?.has("goal");
+    goalEl.classList.toggle("is-collected", !!window.pmmGame?.has("goal"));
 
     syncMascot();
   }
@@ -7286,4 +7759,1370 @@ function setupFloatingPhysics() {
   });
 
   render();
+})();
+
+/* Ajustes de idioma y fallback del retrato. */
+(function () {
+  "use strict";
+
+  /* 1) Idioma */
+  function applyLang() {
+    var en = (document.documentElement.lang || "es").toLowerCase().indexOf("en") === 0;
+    document.querySelectorAll("[data-es][data-en]").forEach(function (el) {
+      var text = en ? el.getAttribute("data-en") : el.getAttribute("data-es");
+      if (el.textContent !== text) el.textContent = text;
+    });
+  }
+  applyLang();
+  window.addEventListener("load", applyLang);
+  new MutationObserver(function () { setTimeout(applyLang, 150); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+
+  /* 2) Retrato */
+  var img = document.querySelector(".cs-portrait-img");
+  if (img && !img.getAttribute("src")) {
+    var candidates = ["Imagenes/retrato.jpg", "Imagenes/retrato.webp", "Imagenes/retrato.png"];
+    (function tryNext(i) {
+      if (i >= candidates.length) return;
+      var probe = new Image();
+      probe.onload = function () { img.src = candidates[i]; }; // script.js quita "is-missing" al cargar
+      probe.onerror = function () { tryNext(i + 1); };
+      probe.src = candidates[i];
+    })(0);
+  }
+})();
+
+/* SOBRE MÍ · STREET FIGHTER: selector de enfoque y contador de golpes. */
+(() => {
+  "use strict";
+
+  const section = document.getElementById("about");
+  if (!section || !section.classList.contains("vs-select")) return;
+
+  const q = (selector, root = section) => root.querySelector(selector);
+  const qa = (selector, root = section) => [...root.querySelectorAll(selector)];
+  const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+
+  const COPY = {
+    es: {
+      headline: "Diseño juegos donde la <em>historia</em> y las <em>reglas</em> se explican entre sí.",
+      bio: "Me muevo entre {diseño}, {arte} y {código} porque una buena idea no se entiende hasta que se puede tocar. Empiezo por una pregunta, construyo algo pequeño, lo {pruebo} con alguien y ajusto con el {feedback}.",
+      meta: "1P START · 3 estilos",
+      p1: "P1 · Pablo",
+      hits: "GOLPES",
+    },
+    en: {
+      headline: "I design games where <em>story</em> and <em>rules</em> explain each other.",
+      bio: "I move between {design}, {art} and {code} because a good idea is often not understood until it can be touched. I start with a question, build something small, {test} it with someone and adjust with {feedback}.",
+      meta: "1P START · 3 styles",
+      p1: "P1 · Pablo",
+      hits: "HITS",
+    },
+  };
+
+  const HIT_WORDS = ["HIT!", "GREAT!", "COMBO!", "PERFECT!"];
+  const highlight = (text) => text.replace(/\{(.+?)\}/g, '<mark class="vs-key">$1</mark>');
+
+  /* ---------- Contador de golpes (se inyecta en el retrato) ---------- */
+  const portrait = q("#cs-portrait");
+  if (portrait && !q(".sf-combo", portrait)) {
+    const badge = document.createElement("span");
+    badge.className = "sf-combo";
+    badge.setAttribute("aria-hidden", "true");
+    portrait.appendChild(badge);
+  }
+
+  /* ---------- Textos ES/EN ---------- */
+  function renderText() {
+    const c = COPY[lang()];
+    qa("[data-vs]").forEach((node) => {
+      const value = c[node.dataset.vs];
+      if (value == null) return;
+      if (node.dataset.vs === "bio") node.innerHTML = highlight(value);
+      else if (node.dataset.vs === "headline") node.innerHTML = value;
+      else node.textContent = value;
+    });
+    const p1 = q(".vs-flash-p1");
+    if (p1) p1.textContent = c.p1;
+  }
+
+  /* ---------- Cursor 1P sobre el estilo activo ---------- */
+  const roster = q(".vs-roster");
+  const cursor = q(".vs-cursor");
+  const list = q("#about-focus");
+
+  function placeCursor() {
+    if (!roster || !cursor || !list) return;
+    const active = list.querySelector('.cs-focus-btn[aria-checked="true"]');
+    if (!active || !roster.offsetWidth || !active.offsetWidth) {
+      cursor.classList.remove("is-ready");
+      return;
+    }
+    const pad = 4;
+    cursor.style.setProperty("--x", `${active.offsetLeft - pad}px`);
+    cursor.style.setProperty("--y", `${active.offsetTop - pad}px`);
+    cursor.style.setProperty("--w", `${active.offsetWidth + pad * 2}px`);
+    cursor.style.setProperty("--h", `${active.offsetHeight + pad * 2}px`);
+    if (!cursor.classList.contains("is-ready")) {
+      cursor.style.transition = "none";
+      void cursor.offsetWidth;
+      cursor.classList.add("is-ready");
+      requestAnimationFrame(() => { cursor.style.transition = ""; });
+    }
+  }
+
+  if (list) {
+    new MutationObserver(placeCursor).observe(list, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-checked"],
+    });
+  }
+  if (roster && "ResizeObserver" in window) new ResizeObserver(placeCursor).observe(roster);
+  window.addEventListener("resize", placeCursor, { passive: true });
+  window.addEventListener("load", placeCursor);
+  if (document.fonts?.ready) document.fonts.ready.then(placeCursor);
+
+  /* ---------- Aviso al cambiar de estilo ---------- */
+  const flash = q(".vs-flash");
+  const flashName = q(".vs-flash-name");
+  const portraitCol = q(".cs-portrait-col");
+  let lastFocus = section.dataset.focus;
+  let flashTimer = 0;
+
+  function playFlash() {
+    if (!flash || !flashName) return;
+    const active = list?.querySelector('.cs-focus-btn[aria-checked="true"] .cs-focus-name');
+    flashName.textContent = active ? active.textContent.trim() : section.dataset.focus;
+    flash.classList.remove("is-on");
+    void flash.offsetWidth;
+    flash.classList.add("is-on");
+    if (portraitCol) {
+      portraitCol.classList.remove("sf-struck");
+      void portraitCol.offsetWidth;
+      portraitCol.classList.add("sf-struck");
+    }
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      flash.classList.remove("is-on");
+      portraitCol?.classList.remove("sf-struck");
+    }, 1200);
+  }
+
+  new MutationObserver(() => {
+    if (section.dataset.focus === lastFocus) return;
+    lastFocus = section.dataset.focus;
+    playFlash();
+  }).observe(section, { attributes: true, attributeFilter: ["data-focus"] });
+
+  /* ---------- Barra de vida, temporizador y golpes ---------- */
+  const hud = portrait ? q(".sf-hud", portrait) : null;
+  const timerEl = hud ? q(".sf-hud-timer", hud) : null;
+  let hp = 100;
+  let busy = false;
+  let secs = 99;
+  let tickId = 0;
+  let combo = 0;
+  let comboTimer = 0;
+  let hitTimer = 0;
+
+  const setHp = (value) => {
+    hp = Math.max(0, Math.min(100, value));
+    hud?.style.setProperty("--hpn", (hp / 100).toFixed(3));
+  };
+  const drawTimer = () => {
+    if (timerEl) timerEl.textContent = String(secs).padStart(2, "0");
+  };
+  const startTimer = () => {
+    if (tickId || !timerEl) return;
+    tickId = setInterval(() => {
+      secs = secs <= 0 ? 99 : secs - 1;
+      drawTimer();
+    }, 1000);
+  };
+  const stopTimer = () => {
+    clearInterval(tickId);
+    tickId = 0;
+  };
+  if (portrait && timerEl) {
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) =>
+        entries.forEach((entry) => (entry.isIntersecting ? startTimer() : stopTimer())),
+      ).observe(portrait);
+    } else startTimer();
+  }
+
+  /* K.O.: la barra llega a 0 y se rellena con animación */
+  function knockOut(target) {
+    busy = true;
+    const ko = document.createElement("span");
+    ko.className = "sf-ko";
+    ko.setAttribute("aria-hidden", "true");
+    ko.textContent = "K.O.";
+    target.appendChild(ko);
+    target.classList.add("is-ko");
+    setTimeout(() => {
+      ko.remove();
+      target.classList.remove("is-ko");
+      hud?.classList.add("is-refilling");
+      setHp(100);
+      secs = 99;
+      drawTimer();
+      setTimeout(() => {
+        hud?.classList.remove("is-refilling");
+        busy = false;
+        combo = 0;
+      }, 1500);
+    }, 1500);
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest?.(".cs-portrait");
+    if (!target || !section.contains(target) || busy) return;
+
+    const rect = target.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    combo += 1;
+    const badge = q(".sf-combo", target);
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => {
+      combo = 0;
+      badge?.classList.remove("is-on");
+    }, 1300);
+
+    setHp(hp - (8 + Math.floor(Math.random() * 7)));
+    const dead = hp <= 0;
+
+    const fx = document.createElement("span");
+    fx.className = "sf-hit";
+    fx.style.setProperty("--x", `${x}px`);
+    fx.style.setProperty("--y", `${y}px`);
+    fx.textContent = dead ? "K.O.!" : pick(HIT_WORDS);
+    target.appendChild(fx);
+    setTimeout(() => fx.remove(), 600);
+
+    target.classList.add("sf-hitflash");
+    clearTimeout(hitTimer);
+    hitTimer = setTimeout(() => target.classList.remove("sf-hitflash"), 110);
+
+    if (badge && combo >= 2) {
+      badge.textContent = `${combo} ${COPY[lang()].hits}`;
+      badge.classList.add("is-on");
+    }
+    if (dead) knockOut(target);
+  });
+
+  /* ---------- Atajos 1 / 2 / 3 (solo con la sección en pantalla) ---------- */
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!/^[1-3]$/.test(event.key)) return;
+    const target = event.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const rect = section.getBoundingClientRect();
+    if (rect.bottom < 120 || rect.top > window.innerHeight - 120) return;
+    const button = qa(".cs-focus-btn", list)[Number(event.key) - 1];
+    if (button) button.click();
+  });
+
+  /* ---------- Arranque y cambio de idioma ---------- */
+  const init = () => {
+    lastFocus = section.dataset.focus;
+    renderText();
+    placeCursor();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  new MutationObserver(() => {
+    renderText();
+    placeCursor();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+})();
+
+/* ============================================================================
+   RETRATO ANIMADO · SOBRE MÍ  (versión corregida)
+   Correcciones respecto a la versión anterior:
+     1. Ya no depende de "prefers-reduced-motion": el resto de la web fuerza las
+        animaciones siempre activas y este bloque las dejaba congeladas.
+     2. Cada frame se convierte a una celda lógica de 72x128 y se dibuja con
+        escala entera: los píxeles quedan nítidos y todos del mismo tamaño.
+     3. El centrado ya no usa la caja completa de la pose (eso desplazaba el
+        cuerpo hacia el lado contrario al golpe): se ancla a los pies y se limita.
+     4. El lienzo tiene margen lateral, así los brazos extendidos no se recortan.
+     5. Si el navegador bloquea getImageData (abriendo la web con file://), la
+        animación sigue funcionando en lugar de caer al marcador de posición.
+   ============================================================================ */
+(() => {
+  "use strict";
+
+  const section = document.getElementById("about");
+  const portrait = document.getElementById("cs-portrait");
+  const canvas = portrait?.querySelector(".cs-sprite");
+  if (!section || !portrait || !canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  /* ---------- Datos de las hojas ---------- */
+  const CELL_W = 72;
+  const CELL_H = 128;
+  const COLS = 4;
+  const MAX_FRAMES = 12;
+  const PAD = 16;          // margen lateral lógico para brazos/golpes
+  const BASE = 127;        // línea de suelo
+  const SHEETS = {
+    idle: { src: "Imagenes/sprites/idle.png", frames: null },
+    hit: { src: "Imagenes/sprites/hit.png", frames: null },
+    hit2: { src: "Imagenes/sprites/Hit 2.png", frames: null },
+    hit3: { src: "Imagenes/sprites/Hit 3.png", frames: null },
+    defeat: { src: "Imagenes/sprites/defeat.png", frames: null },
+  };
+
+  /* ---------- Secuencias: [hoja, frame, milisegundos] ---------- */
+  const seq = (sheet, ms) => ms.map((t, i) => [sheet, i, t]);
+  const IDLE = seq("idle", [110, 110, 120, 120, 130, 130, 120, 120, 130, 130, 120, 120]);
+  const HIT_TIMINGS = [70, 70, 80, 80, 85, 85, 90, 90, 90, 90, 100, 110];
+  const HIT_SHEETS = ["hit", "hit2", "hit3"];
+  const hitSequence = (sheet) => seq(sheet, HIT_TIMINGS);
+
+  let hitBag = [];
+  let lastHitSheet = "";
+  const refillHitBag = () => {
+    hitBag = [...HIT_SHEETS];
+    for (let i = hitBag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [hitBag[i], hitBag[j]] = [hitBag[j], hitBag[i]];
+    }
+    if (hitBag.length > 1 && hitBag[0] === lastHitSheet) {
+      [hitBag[0], hitBag[1]] = [hitBag[1], hitBag[0]];
+    }
+  };
+  const nextHitSheet = () => {
+    if (!hitBag.length) refillHitBag();
+    lastHitSheet = hitBag.shift();
+    return lastHitSheet;
+  };
+
+  const DEFEAT = seq("defeat", [80, 85, 90, 95, 100, 105, 105, 105, 105, 105, 110, 130]);
+  const BREATH = [["defeat", 10, 380], ["defeat", 11, 380]];
+  const RISE = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => ["defeat", i, 80]);
+
+  /* El resto de la web fuerza las animaciones siempre activas. */
+  const isReduced = () => false;
+
+  /* ---------- Reproductor ---------- */
+  let mode = "idle";   // idle | hit | defeat | rise
+  let steps = IDLE;
+  let loop = true;
+  let step = 0;
+  let elapsed = 0;
+  let last = 0;
+  let rafId = 0;
+  let scale = 3;
+  let ready = false;
+
+  function play(nextMode, nextSteps, { loopIt = false, from = 0 } = {}) {
+    mode = nextMode;
+    steps = nextSteps;
+    loop = loopIt;
+    step = from;
+    elapsed = 0;
+    draw();
+    kick();
+  }
+
+  function goIdle() {
+    play("idle", IDLE, { loopIt: true });
+  }
+
+  function advance() {
+    step += 1;
+    if (step < steps.length) return;
+    if (mode === "hit" || mode === "rise") return goIdle();
+    if (mode === "defeat") return play("defeat", BREATH, { loopIt: true });
+    step = 0; // idle / respiración: bucle
+  }
+
+  function frame(now) {
+    rafId = 0;
+    if (document.hidden) { last = 0; return; }
+    if (!last) last = now;
+    elapsed += Math.min(now - last, 100);
+    last = now;
+    let guard = 0;
+    while (elapsed >= steps[step][2] && guard++ < 8) {
+      elapsed -= steps[step][2];
+      advance();
+    }
+    draw();
+    kick();
+  }
+
+  function kick() {
+    if (!rafId && ready && !document.hidden) rafId = requestAnimationFrame(frame);
+  }
+
+  /* ---------- Dibujo ---------- */
+  function draw() {
+    if (!ready) return;
+    const [sheetName, index] = steps[Math.min(step, steps.length - 1)];
+    const f = SHEETS[sheetName]?.frames?.[index];
+    if (!f) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Sombra en el suelo, en píxeles lógicos.
+    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+    const cx = PAD + CELL_W / 2;
+    [[-26, 52], [-31, 62], [-26, 52]].forEach(([dx, w], i) => {
+      ctx.fillRect((cx + dx) * scale, (BASE - 1 + i) * scale, w * scale, scale);
+    });
+
+    // Se dibuja desde la resolución original de la hoja (sin reducirla antes).
+    // Con ratio entero (p. ej. 1:1) no se suaviza; si no, se suaviza para no
+    // generar píxeles desiguales.
+    const ratio = (CELL_W * scale) / f.canvas.width;
+    ctx.imageSmoothingEnabled = !Number.isInteger(Math.round(ratio * 1000) / 1000);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(
+      f.canvas,
+      0, 0, f.canvas.width, f.canvas.height,
+      PAD * scale, 0, CELL_W * scale, CELL_H * scale,
+    );
+  }
+
+  /* ---------- Tamaño: escala entera ---------- */
+  const caption = portrait.querySelector(".cs-id");
+
+  function resize() {
+    const box = portrait.getBoundingClientRect();
+    if (!box.height) return;
+    const capH = caption ? caption.getBoundingClientRect().height : 0;
+    const bottom = Math.round(capH * 0.5);
+    const room = box.height - bottom - 8;
+    const next = Math.max(
+      2,
+      Math.min(6, Math.floor(room / CELL_H), Math.floor(box.width / (CELL_W + PAD * 2))),
+    );
+    portrait.style.setProperty("--sprite-bottom", `${bottom}px`);
+    const w = (CELL_W + PAD * 2) * next;
+    const h = CELL_H * next;
+    if (next !== scale || canvas.width !== w || canvas.height !== h) {
+      scale = next;
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+    }
+    draw();
+  }
+
+  /* ---------- Carga y preparación de frames ---------- */
+  const loadImage = (src) =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+
+  function buildFrames(img) {
+    // Detecta el factor de exportación real (3x, 1x…) de la hoja.
+    const ss = img.naturalWidth / (COLS * CELL_W);
+    const cw = Math.round(CELL_W * ss);
+    const ch = Math.round(CELL_H * ss);
+    const rows = Math.max(1, Math.floor(img.naturalHeight / ch));
+    const total = Math.min(MAX_FRAMES, rows * COLS);
+    const out = [];
+    for (let i = 0; i < total; i += 1) {
+      const c = document.createElement("canvas");
+      c.width = cw;
+      c.height = ch;
+      const x = c.getContext("2d");
+      x.imageSmoothingEnabled = false;
+      x.drawImage(img, (i % COLS) * cw, Math.floor(i / COLS) * ch, cw, ch, 0, 0, cw, ch);
+      out.push({ canvas: c });
+    }
+    return out;
+  }
+
+  Promise.all(
+    Object.values(SHEETS).map((s) =>
+      loadImage(s.src).then((img) => { s.frames = buildFrames(img); }),
+    ),
+  )
+    .then(() => {
+      ready = true;
+      portrait.classList.remove("is-missing");
+      portrait.classList.add("has-sprite");
+      portrait.closest(".cs-portrait-col")?.classList.add("is-visible");
+      resize();
+      goIdle();
+    })
+    .catch(() => {
+      portrait.classList.add("is-missing");
+      canvas.hidden = true;
+    });
+
+  /* ---------- Reacciones ---------- */
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest?.(".cs-portrait");
+    if (target !== portrait || !ready) return;
+    if (mode === "defeat" || mode === "rise") return;
+    if (portrait.classList.contains("is-ko")) return;
+    const hitSheet = nextHitSheet();
+    // En cadena: salta la guardia inicial para que el combo se sienta seguido.
+    play("hit", hitSequence(hitSheet), { from: mode === "hit" ? 1 : 0 });
+  });
+
+  // K.O.: script.js añade .is-ko al llegar la vida a 0 y lo quita al terminar.
+  new MutationObserver(() => {
+    const ko = portrait.classList.contains("is-ko");
+    if (!ready) return;
+    if (ko && mode !== "defeat") play("defeat", DEFEAT);
+    else if (!ko && mode === "defeat") play("rise", RISE);
+  }).observe(portrait, { attributes: true, attributeFilter: ["class"] });
+
+  /* ---------- Rendimiento y accesibilidad ---------- */
+  document.addEventListener("visibilitychange", () => { last = 0; kick(); });
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(resize);
+    ro.observe(portrait);
+    if (caption) ro.observe(caption);
+  } else window.addEventListener("resize", resize);
+
+  const setLabel = () =>
+    canvas.setAttribute(
+      "aria-label",
+      document.documentElement.lang === "en"
+        ? "Animated pixel-art portrait of Pablo. Click it to hit him."
+        : "Retrato animado en pixel art de Pablo. Haz clic para golpearlo.",
+    );
+  setLabel();
+  new MutationObserver(setLabel).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+})();
+
+
+/* INVESTIGACIÓN · PUESTO DE INSPECCIÓN (guiño a Paper, Please)
+   Observa el DOM que genera renderDocuments() y le añade cartel de cabina,
+   sellos APROBADO / DENEGADO, citaciones y el botón ¡Siguiente!. */
+(() => {
+  "use strict";
+
+  const section = document.getElementById("documents");
+  const grid = document.getElementById("documents-grid");
+  const toolbar = document.getElementById("documents-toolbar");
+  if (!section || !grid || !toolbar) return;
+
+  const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
+
+  const COPY = {
+    es: {
+      sign: "DOCUMENTOS, POR FAVOR",
+      sub: "Puesto de inspección · Investigación",
+      date: "23.11.1982",
+      day: "DÍA 1",
+      reviewed: "REVISADOS",
+      citations: "CITACIONES",
+      ruleTag: "NORMA DEL DÍA",
+      ruleText: (r) => `Sella <span class="pp-ok">APROBADO</span> si <strong>${r}</strong>; <span class="pp-no">DENEGADO</span> si no.`,
+      ruleReminder: "NORMA",
+      flag: "REVISAR",
+      winTitle: "★ ¡JORNADA COMPLETADA! ★",
+      winText: "Todos los expedientes sellados sin una sola citación. Buen trabajo, inspector. ¡Gloria a Pablousky!",
+      warnTitle: "JORNADA TERMINADA CON CITACIONES",
+      warnText: (n) => `Has revisado todos los expedientes, pero ${n === 1 ? "hay 1 sello incorrecto" : `hay ${n} sellos incorrectos`}. Revisa tus sellos y vuelve a sellar los que no cumplan la norma del día.`,
+      next: "¡SIGUIENTE!",
+      done: "FIN DE LA JORNADA · GLORIA A PABLOUSKY",
+      stampLabel: "SELLAR EXPEDIENTE",
+      ok: "APROBADO",
+      no: "DENEGADO",
+      markSub: "ADMISIÓN · 23.11.82",
+      coins: "🛂 Jornada completada: +5 monedas",
+    },
+    en: {
+      sign: "DOCUMENTS, PLEASE",
+      sub: "Inspection booth · Research",
+      date: "23.11.1982",
+      day: "DAY 1",
+      reviewed: "REVIEWED",
+      citations: "CITATIONS",
+      ruleTag: "RULE OF THE DAY",
+      ruleText: (r) => `Stamp <span class="pp-ok">APPROVED</span> if <strong>${r}</strong>; <span class="pp-no">DENIED</span> if not.`,
+      ruleReminder: "RULE",
+      flag: "CHECK",
+      winTitle: "★ SHIFT COMPLETE! ★",
+      winText: "Every file stamped without a single citation. Great work, inspector. Glory to Pablousky!",
+      warnTitle: "SHIFT ENDED WITH CITATIONS",
+      warnText: (n) => `You have reviewed every file, but ${n === 1 ? "1 stamp is wrong" : `${n} stamps are wrong`}. Check your stamps and stamp again the files that do not meet the rule of the day.`,
+      next: "NEXT!",
+      done: "END OF SHIFT · GLORY TO PABLOUSKY",
+      stampLabel: "STAMP FILE",
+      ok: "APPROVED",
+      no: "DENIED",
+      markSub: "ADMISSIONS · 23.11.82",
+      coins: "🛂 Shift complete: +5 coins",
+    },
+  };
+  const t = () => COPY[lang()];
+
+  const marks = new Map(); // índice de expediente -> { v, x, y, r, ok }
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const total = () => parseInt(document.getElementById("documents-count")?.textContent, 10) || 7;
+
+  /* Sonido breve de sello (solo tras un clic del usuario) */
+  let audio = null;
+  function thunk() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audio.currentTime;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } catch {
+      /* sin audio */
+    }
+  }
+
+  /* Campanilla de ventanilla para ¡Siguiente! */
+  function bell() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      const now = audio.currentTime;
+      [[1318.5, 0.13], [1975.5, 0.07]].forEach(([freq, vol], i) => {
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5 + i * 0.12);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + 0.7);
+      });
+    } catch {
+      /* sin audio */
+    }
+  }
+
+  /* NORMA DEL DÍA: se elige al azar al cargar la página entre las normas que dejan
+     al menos un expediente aprobado y otro denegado con los datos actuales. */
+  const RULES = [
+    { id: "pdf", field: "format", test: (d) => /pdf/i.test(d.format || ""),
+      es: "el formato incluye PDF", en: "the format includes PDF" },
+    { id: "nopdf", field: "format", test: (d) => !/pdf/i.test(d.format || ""),
+      es: "el formato NO incluye PDF", en: "the format does NOT include PDF" },
+    { id: "gif", field: "format", test: (d) => /gif/i.test(d.format || ""),
+      es: "el formato incluye GIF", en: "the format includes GIF" },
+    { id: "multi", field: "format", test: (d) => String(d.format || "").includes("/"),
+      es: "combina dos formatos (el formato contiene «/»)", en: "combines two formats (the format contains “/”)" },
+    { id: "single", field: "format", test: (d) => !String(d.format || "").includes("/"),
+      es: "usa un único formato (el formato no contiene «/»)", en: "uses a single format (the format has no “/”)" },
+    { id: "research", field: "category", test: (d) => d.category === "research",
+      es: "su categoría es Experimentos", en: "its category is Experiments" },
+    { id: "noresearch", field: "category", test: (d) => d.category !== "research",
+      es: "su categoría NO es Experimentos", en: "its category is NOT Experiments" },
+    { id: "design", field: "category", test: (d) => d.category === "gameplay" || d.category === "systems",
+      es: "su categoría es Gameplay o Sistemas", en: "its category is Gameplay or Systems" },
+    { id: "even", field: "code", test: (d, i) => (i + 1) % 2 === 0,
+      es: "su código es PAR", en: "its code is EVEN" },
+    { id: "odd", field: "code", test: (d, i) => (i + 1) % 2 === 1,
+      es: "su código es IMPAR", en: "its code is ODD" },
+  ];
+
+  function pickRule() {
+    const n = typeof documents !== "undefined" ? documents.length : 0;
+    const usable = RULES.filter((r) => {
+      const pass = documents.filter((d, i) => r.test(d, i)).length;
+      return pass >= 1 && pass < n;
+    });
+    const pool = usable.length ? usable : RULES;
+    let last = "";
+    try { last = sessionStorage.getItem("pp-last-rule") || ""; } catch { /* sin almacenamiento */ }
+    const fresh = pool.filter((r) => r.id !== last);
+    const chosen = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh.length : pool.length))];
+    try { sessionStorage.setItem("pp-last-rule", chosen.id); } catch { /* sin almacenamiento */ }
+    return chosen;
+  }
+  const rule = pickRule();
+  const meets = (idx) => Boolean(documents[idx] && rule.test(documents[idx], idx));
+
+  /* Cartel de la cabina */
+  const booth = document.createElement("div");
+  booth.className = "pp-booth";
+  booth.setAttribute("role", "region");
+  toolbar.insertAdjacentElement("beforebegin", booth);
+
+  const EMBLEM = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 4 56 14v18c0 14-10 24-24 28C18 56 8 46 8 32V14z" fill="#b3261e" stroke="#14150f" stroke-width="3"/><path d="M32 4 56 14v18c0 14-10 24-24 28z" fill="#2f7d3a" opacity=".55"/><path d="m32 18 4.4 9 9.9 1.4-7.2 7 1.7 9.8L32 40.5l-8.8 4.7 1.7-9.8-7.2-7 9.9-1.4z" fill="#c9a84a" stroke="#14150f" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+  function renderBooth() {
+    const c = t();
+    booth.setAttribute("aria-label", c.sign);
+    booth.innerHTML =
+      `<div class="pp-emblem">${EMBLEM}</div>` +
+      `<div class="pp-sign"><b>${c.sign}</b><span>${c.sub}</span></div>` +
+      `<div class="pp-stats" aria-live="polite">` +
+        `<span>${c.date}</span><span>${c.day}</span>` +
+        `<span>${c.reviewed} <b class="pp-rev">0/0</b></span>` +
+        `<span class="pp-cit">${c.citations} <b class="pp-citn">0</b></span>` +
+      `</div>` +
+      `<div class="pp-rule" role="note">` +
+        `<span class="pp-rule-tag">${c.ruleTag}</span>` +
+        `<p class="pp-rule-text">${c.ruleText(rule[lang()])}</p>` +
+      `</div>`;
+    updateBooth();
+  }
+
+  let rewarded = false;
+  function updateBooth() {
+    const c = t();
+    const done = marks.size;
+    const cit = [...marks.values()].filter((m) => !m.ok).length;
+    const tot = total();
+    const rev = booth.querySelector(".pp-rev");
+    const citn = booth.querySelector(".pp-citn");
+    if (rev && rev.textContent !== `${done}/${tot}`) rev.textContent = `${done}/${tot}`;
+    if (citn && citn.textContent !== String(cit)) citn.textContent = String(cit);
+    const finished = done >= tot && tot > 0;
+    booth.classList.toggle("is-done", finished);
+
+    /* Mensaje de fin de jornada, justo encima del botón ¡Siguiente! */
+    const note = grid.querySelector(".pp-nextbar .pp-done");
+    if (note) {
+      const state = !finished ? "" : cit === 0 ? "win" : "warn";
+      const key = `${state}|${cit}|${lang()}`;
+      if (note.dataset.key !== key) {
+        note.dataset.key = key;
+        note.className = "pp-done" + (state ? ` pp-done--${state}` : "");
+        note.hidden = !state;
+        note.innerHTML =
+          state === "win" ? `<b>${c.winTitle}</b><span>${c.winText}</span>`
+          : state === "warn" ? `<b>${c.warnTitle}</b><span>${c.warnText(cit)}</span>`
+          : "";
+      }
+    }
+    const signB = booth.querySelector(".pp-sign b");
+    const want = finished ? c.done : c.sign;
+    if (signB && signB.textContent !== want) signB.textContent = want;
+    if (finished && !rewarded) {
+      rewarded = true;
+      window.pmmGame?.claim?.("pp_day", 5, c.coins);
+    }
+  }
+
+  /* Expediente abierto: barra de sellos y marca */
+  function currentIndex(paper) {
+    const code = paper.querySelector(".dx-tab-code")?.textContent || "";
+    const n = parseInt(code.replace(/\D/g, ""), 10);
+    return Number.isFinite(n) ? n - 1 : -1;
+  }
+
+  function buildMark(m) {
+    const c = t();
+    const el = document.createElement("div");
+    el.className = `pp-mark pp-mark--${m.v}`;
+    el.dataset.v = m.v;
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("--x", `${m.x}%`);
+    el.style.setProperty("--y", `${m.y}%`);
+    el.style.setProperty("--r", `${m.r}deg`);
+    el.innerHTML = `<b>${m.v === "ok" ? c.ok : c.no}</b><small>${c.markSub}</small>`;
+    return el;
+  }
+
+  function enhanceSheet() {
+    const paper = grid.querySelector("#dx-sheet .dx-paper");
+    if (!paper) return;
+    const idx = currentIndex(paper);
+    if (idx < 0) return;
+    const c = t();
+
+    /* ¡Siguiente!: justo debajo del documento que está abierto */
+    const host = paper.parentElement;
+    let nextbar = host.querySelector(".pp-nextbar");
+    if (!nextbar) {
+      nextbar = document.createElement("div");
+      nextbar.className = "pp-nextbar";
+      nextbar.innerHTML = `<p class="pp-done" role="status" hidden></p><button type="button" class="pp-next" data-pp-next></button>`;
+      paper.insertAdjacentElement("afterend", nextbar);
+    }
+    const nextBtn = nextbar.querySelector(".pp-next");
+    if (nextBtn.textContent !== c.next) nextBtn.textContent = c.next;
+
+    if (!paper.querySelector(".pp-stampbar")) {
+      const bar = document.createElement("div");
+      bar.className = "pp-stampbar";
+      bar.innerHTML =
+        `<p class="pp-stampbar-rule"><b>${c.ruleReminder}:</b> ${c.ruleText(rule[lang()])}</p>` +
+        `<span class="pp-stampbar-label">${c.stampLabel}</span>` +
+        `<button type="button" class="pp-stamp-btn" data-v="ok">${c.ok}</button>` +
+        `<button type="button" class="pp-stamp-btn" data-v="no">${c.no}</button>`;
+      paper.appendChild(bar);
+    }
+
+    const m = marks.get(idx);
+    const existing = paper.querySelector(".pp-mark");
+    if (!m) {
+      existing?.remove();
+      return;
+    }
+    if (!existing || existing.dataset.v !== m.v) {
+      existing?.remove();
+      paper.appendChild(buildMark(m));
+    }
+  }
+
+  function tagItems() {
+    const c = t();
+    /* Con todos los expedientes sellados, se marca en el índice cuáles tienen el sello erróneo */
+    const finished = marks.size >= total() && total() > 0;
+    grid.querySelectorAll(".dx-item").forEach((item) => {
+      const idx = Number(item.dataset.dxIndex);
+      const m = marks.get(idx);
+      const mark = item.querySelector(".dx-item-mark");
+      const want = m ? m.v : "";
+      if ((item.dataset.pp || "") !== want) {
+        if (want) item.dataset.pp = want;
+        else delete item.dataset.pp;
+      }
+      if (mark) {
+        const sym = m ? (m.v === "ok" ? "✔" : "✖") : "▶";
+        if (mark.textContent !== sym) mark.textContent = sym;
+      }
+
+      const wrong = Boolean(finished && m && !m.ok);
+      let flag = item.querySelector(".pp-flag");
+      if (wrong) {
+        if (!flag) {
+          flag = document.createElement("span");
+          flag.className = "pp-flag";
+          item.appendChild(flag);
+        }
+        if (flag.textContent !== c.flag) flag.textContent = c.flag;
+        if (item.dataset.ppWrong !== "1") item.dataset.ppWrong = "1";
+      } else {
+        flag?.remove();
+        if (item.dataset.ppWrong) delete item.dataset.ppWrong;
+      }
+    });
+  }
+
+  let queued = false;
+  function refresh() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      enhanceSheet();
+      tagItems();
+      updateBooth();
+    });
+  }
+
+  /* Sellar */
+  grid.addEventListener("click", (event) => {
+    const btn = event.target.closest(".pp-stamp-btn");
+    if (!btn) return;
+    const paper = btn.closest(".dx-paper");
+    if (!paper) return;
+    const idx = currentIndex(paper);
+    if (idx < 0) return;
+    const v = btn.dataset.v;
+    marks.set(idx, {
+      v,
+      x: rand(6, 34),
+      y: rand(32, 58),
+      r: rand(-14, 12).toFixed(1),
+      ok: (v === "ok") === meets(idx),
+    });
+    paper.querySelector(".pp-mark")?.remove();
+    enhanceSheet();
+    paper.querySelector(".pp-mark")?.classList.add("is-fresh");
+    paper.classList.remove("pp-shake");
+    void paper.offsetWidth;
+    paper.classList.add("pp-shake");
+    setTimeout(() => paper.classList.remove("pp-shake"), 240);
+    thunk();
+    tagItems();
+    updateBooth();
+  });
+
+  /* ¡Siguiente! (el botón vive debajo del documento abierto) */
+  grid.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-pp-next]");
+    if (!btn) return;
+    bell();
+    const hadFocus = document.activeElement === btn;
+    const items = [...grid.querySelectorAll(".dx-item")];
+    if (items.length) {
+      const current = items.findIndex((i) => i.getAttribute("aria-selected") === "true");
+      const ordered = [...items.slice(current + 1), ...items.slice(0, current + 1)];
+      const target = ordered.find((i) => !i.dataset.pp) || ordered[0];
+      if (target && target !== items[current]) {
+        target.click();
+        enhanceSheet(); /* el documento se repinta: reponemos el botón */
+        updateBooth();
+      }
+    }
+    /* El botón nuevo es otro elemento: la campanada se anima sobre él */
+    const fresh = grid.querySelector("[data-pp-next]") || btn;
+    fresh.classList.remove("is-ringing");
+    void fresh.offsetWidth;
+    fresh.classList.add("is-ringing");
+    if (hadFocus) fresh.focus({ preventScroll: true });
+  });
+
+  /* Observadores */
+  new MutationObserver(refresh).observe(grid, { childList: true, subtree: true });
+
+  new MutationObserver(() => {
+    renderBooth();
+    grid.querySelectorAll(".pp-stampbar, .pp-mark, .pp-nextbar").forEach((n) => n.remove());
+    refresh();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+
+  renderBooth();
+  refresh();
+})();
+
+
+/* IDIOMA · desplegable con banderas (la lógica de cambio de idioma sigue en la sección 23) */
+(() => {
+  "use strict";
+  const box = document.querySelector(".lang-dropdown");
+  if (!box) return;
+  const cur = box.querySelector(".lang-current");
+  const menu = box.querySelector(".lang-menu");
+  const flag = cur.querySelector(".lang-flag");
+  const NAMES = { es: "Español", en: "English" };
+
+  const setOpen = (open, focusBack) => {
+    menu.hidden = !open;
+    cur.setAttribute("aria-expanded", String(open));
+    if (open) (menu.querySelector(".is-active") || menu.querySelector("button"))?.focus();
+    else if (focusBack) cur.focus();
+  };
+  const sync = (code) => {
+    flag.className = "lang-flag lang-flag--" + code;
+    cur.setAttribute("aria-label", (code === "en" ? "Language: " : "Idioma: ") + NAMES[code]);
+    menu.querySelectorAll("[data-language]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.language === code)));
+  };
+
+  cur.addEventListener("click", () => setOpen(menu.hidden));
+  menu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-language]");
+    if (!b) return;
+    sync(b.dataset.language);
+    setOpen(false, true);
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...menu.querySelectorAll("button")];
+    const i = items.indexOf(document.activeElement);
+    e.preventDefault();
+    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+  });
+  document.addEventListener("click", (e) => { if (!menu.hidden && !box.contains(e.target)) setOpen(false); });
+  /* En captura para que Escape no dispare además la salida de la ficha de proyecto */
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || menu.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(false, true);
+  }, true);
+  sync(document.documentElement.lang === "en" ? "en" : "es");
+})();
+
+/* NAVEGACIÓN · transición estilo RPG/Pokémon (3 variantes que rotan en cada clic)
+   Solo en el índice: en las fichas los enlaces cargan index.html, así que navegan normal. */
+(() => {
+  "use strict";
+  if (document.body.dataset.page === "project") return;
+
+  const FX = ["bars", "iris", "pixels"];
+  const COVER = 330, HOLD = 170, REVEAL = 330;
+  let step = 0, busy = false, root = null, kicker = null, nameEl = null;
+
+  function build() {
+    root = document.createElement("div");
+    root.className = "rpg-trans";
+    root.setAttribute("aria-hidden", "true");
+    let bars = "", cells = "";
+    for (let i = 0; i < 8; i++) bars += `<i style="--i:${i}"></i>`;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 12; c++) cells += `<i style="--d:${(r + c) * 9}ms"></i>`;
+    root.innerHTML =
+      `<div class="rpg-fx rpg-bars">${bars}</div>` +
+      `<div class="rpg-fx rpg-iris"><i></i></div>` +
+      `<div class="rpg-fx rpg-pixels">${cells}</div>` +
+      `<div class="rpg-label"><span class="rpg-kicker"></span><b class="rpg-name"></b></div>`;
+    document.body.appendChild(root);
+    kicker = root.querySelector(".rpg-kicker");
+    nameEl = root.querySelector(".rpg-name");
+  }
+
+  function jump(link, target) {
+    const html = document.documentElement;
+    const prev = html.style.scrollBehavior;
+    html.style.scrollBehavior = "auto"; /* salto instantáneo aunque el CSS tenga scroll suave */
+    target.scrollIntoView({ block: "start" });
+    html.style.scrollBehavior = prev;
+    const href = link.getAttribute("href");
+    document.querySelectorAll('.main-nav a[href^="#"]').forEach((l) => {
+      const on = l.getAttribute("href") === href;
+      l.classList.toggle("is-active", on);
+      if (on) l.setAttribute("aria-current", "location"); else l.removeAttribute("aria-current");
+    });
+  }
+
+  function go(link, target) {
+    busy = true;
+    if (!root) build();
+    const en = document.documentElement.lang === "en";
+    kicker.textContent = en ? "NEW AREA" : "NUEVA ZONA";
+    nameEl.textContent = link.textContent.replace(/[↗→▸]/g, "").replace(/\s+/g, " ").trim();
+    root.dataset.fx = FX[step++ % FX.length];
+
+    /* cierra el menú móvil / jerarquía */
+    document.querySelector(".main-nav")?.classList.remove("is-open");
+    document.querySelector(".mobile-toggle")?.setAttribute("aria-expanded", "false");
+
+    root.classList.remove("is-out", "is-label");
+    root.classList.add("is-active");
+    void root.offsetWidth;
+    root.classList.add("is-in");
+
+    setTimeout(() => { jump(link, target); root.classList.add("is-label"); }, COVER);
+    setTimeout(() => {
+      root.classList.remove("is-label", "is-in");
+      root.classList.add("is-out");
+    }, COVER + HOLD);
+    setTimeout(() => {
+      root.classList.remove("is-active", "is-out");
+      busy = false;
+    }, COVER + HOLD + REVEAL + 40);
+  }
+
+  /* En captura: sustituye al scroll directo de los manejadores anteriores */
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest('.main-nav a[href^="#"], .ed-hierarchy a[href^="#"]');
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const target = document.querySelector(link.getAttribute("href"));
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!busy) go(link, target);
+  }, true);
+})();
+
+/* =====================================================================
+   unify.js · BARRAS DE NIVEL
+   - Inserta una barra de nivel antes de cada sección (mismo componente),
+     con una franja que representa la estética de esa sección.
+   - Actualiza el color del "mundo" actual según el scroll.
+   Los colores viven en la capa unify (--w-*); aquí solo se referencian.
+   ===================================================================== */
+(() => {
+  "use strict";
+  if (document.body.dataset.page === "project") return;
+  const main = document.querySelector("main");
+  if (!main) return;
+
+  /* Orden real de la página (el mismo que el menú). */
+  const WORLDS = [
+    { id: "projects",   name: { es: "Proyectos",       en: "Projects" },    cart: { es: "Sala retro",            en: "Retro arcade" } },
+    { id: "about",      name: { es: "Sobre mí",        en: "About me" },    cart: { es: "Arcade de lucha",       en: "Fighting arcade" } },
+    { id: "process",    name: { es: "Proceso",         en: "Process" },     cart: { es: "Cámara de pruebas",     en: "Test chamber" } },
+    { id: "skills",     name: { es: "Habilidades",     en: "Skills" },      cart: { es: "Santuario",             en: "Shrine" } },
+    { id: "documents",  name: { es: "Investigación",   en: "Research" },    cart: { es: "Ventanilla de admisión", en: "Admissions booth" } },
+    { id: "awards",     name: { es: "Reconocimientos", en: "Recognition" }, cart: { es: "Bloques que caen",      en: "Falling blocks" } },
+    { id: "experience", name: { es: "Experiencia",     en: "Experience" },  cart: { es: "Mundo 1-1",             en: "World 1-1" } },
+    { id: "contact",    name: { es: "Contacto",        en: "Contact" },     cart: { es: "Hoguera",               en: "Bonfire" } },
+  ];
+  const HERO = { id: "hero", name: { es: "Inicio", en: "Start" } };
+  const TX = {
+    es: { level: "Nivel", cart: "Cartucho" },
+    en: { level: "Level", cart: "Cartridge" },
+  };
+
+  const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
+  const pad = (n) => String(n).padStart(2, "0");
+
+  /* ---------- Barras de nivel ---------- */
+  const bars = [];
+  WORLDS.forEach((world, index) => {
+    const section = document.getElementById(world.id);
+    if (!section || !section.parentNode) return;
+
+    const prev = index === 0 ? HERO.id : WORLDS[index - 1].id;
+    const bar = document.createElement("div");
+    bar.className = "uw-bar";
+    bar.setAttribute("aria-hidden", "true");
+    bar.dataset.world = world.id;
+    bar.style.setProperty("--from", `var(--w-${prev})`);
+    bar.style.setProperty("--to", `var(--w-${world.id})`);
+
+    const pips = WORLDS.map((_, j) => `<i class="${j < index ? "is-done" : j === index ? "is-now" : ""}"></i>`).join("");
+    bar.innerHTML =
+      '<div class="uw-bar-in">' +
+        '<span class="uw-chip"></span>' +
+        '<b class="uw-name"></b>' +
+        '<span class="uw-cart"></span>' +
+        `<span class="uw-pips">${pips}</span>` +
+      "</div>" +
+      '<div class="uw-art"></div>';
+
+    section.parentNode.insertBefore(bar, section);
+    bars.push({ bar, world, index, section });
+  });
+
+  /* Zonas que se vigilan: portada + cada sección (empieza en su barra) */
+  const tracked = [];
+  const hero = document.querySelector(".hero-section");
+  if (hero) tracked.push({ id: HERO.id, start: hero });
+  bars.forEach(({ bar, world }) => tracked.push({ id: world.id, start: bar }));
+
+  let current = "";
+
+  function paintBars() {
+    const t = TX[lang()];
+    bars.forEach(({ bar, world, index }) => {
+      bar.querySelector(".uw-chip").textContent = `${t.level} ${pad(index + 1)}`;
+      bar.querySelector(".uw-name").textContent = world.name[lang()];
+      bar.querySelector(".uw-cart").textContent = `${t.cart} · ${world.cart[lang()]}`;
+    });
+  }
+
+  function update() {
+    if (!tracked.length) return;
+    const line = window.innerHeight * 0.4;
+    let active = tracked[0];
+    for (const entry of tracked) {
+      if (entry.start.getBoundingClientRect().top <= line) active = entry;
+    }
+    if (active.id === current) return;
+    current = active.id;
+    document.documentElement.dataset.world = current;
+  }
+
+  let ticking = false;
+  const schedule = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      update();
+    });
+  };
+
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  window.addEventListener("load", schedule);
+  new MutationObserver(paintBars).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+
+  paintBars();
+  update();
+})();
+
+/* =====================================================================
+   separadores.js · integrado en script.js
+   Separador de Experiencia: ladrillos destruibles y reaparición.
+   ===================================================================== */
+(() => {
+  "use strict";
+  if (document.body.dataset.page === "project") return;
+
+  const art = document.querySelector('.uw-bar[data-world="experience"] .uw-art');
+  if (!art) return;
+
+  const SIZE = 30;
+  const RESPAWN_MS = 8000;
+  const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  function fill() {
+    const width = art.getBoundingClientRect().width || window.innerWidth;
+    const count = Math.ceil(width / SIZE) + 1;
+    art.replaceChildren();
+    for (let i = 0; i < count; i++) {
+      const brick = document.createElement("span");
+      brick.className = "uw-brick";
+      art.appendChild(brick);
+    }
+  }
+
+  function breakBrick(brick) {
+    if (!brick || brick.classList.contains("is-broken")) return;
+    brick.classList.add("is-broken");
+    brick.classList.remove("is-back");
+
+    if (!reduce()) {
+      [[-14, -26, -120], [14, -34, 140], [-8, -16, -60], [8, -20, 90]].forEach(([dx, up, r], i) => {
+        const frag = document.createElement("i");
+        frag.className = "uw-frag";
+        frag.style.setProperty("--dx", `${dx + (i % 2 ? 6 : -6)}px`);
+        frag.style.setProperty("--up", `${up}px`);
+        frag.style.setProperty("--r", `${r}deg`);
+        frag.style.left = i < 2 ? "3px" : "17px";
+        frag.style.top = i % 2 ? "17px" : "3px";
+        brick.appendChild(frag);
+        setTimeout(() => frag.remove(), 800);
+      });
+    }
+
+    setTimeout(() => {
+      brick.classList.remove("is-broken");
+      brick.classList.add("is-back");
+      setTimeout(() => brick.classList.remove("is-back"), 400);
+    }, RESPAWN_MS);
+  }
+
+  art.addEventListener("pointerdown", (event) => {
+    const brick = event.target.closest(".uw-brick");
+    if (brick) breakBrick(brick);
+  });
+
+  /* Arrastrar con el botón o el dedo pulsado rompe varios seguidos */
+  art.addEventListener("pointermove", (event) => {
+    if (!event.buttons) return;
+    const el = document.elementFromPoint(event.clientX, event.clientY);
+    const brick = el && el.closest ? el.closest(".uw-brick") : null;
+    if (brick && art.contains(brick)) breakBrick(brick);
+  });
+
+  let lastWidth = 0;
+  const refill = () => {
+    const w = Math.round(art.getBoundingClientRect().width);
+    if (w === lastWidth) return;
+    lastWidth = w;
+    fill();
+  };
+  window.addEventListener("resize", refill, { passive: true });
+  window.addEventListener("load", refill);
+  refill();
+})();
+
+/* ============================================================================
+   RETRATO · FOTO REAL  (selector de personaje: pixel art <-> foto)
+   - Busca la foto en Imagenes/ (foto-pablo.jpg / .jpeg / .webp / .png; también
+     acepta retrato.jpg / .webp / .png). Si no existe, el botón no se muestra.
+   - En modo foto se oculta el sprite y los clics en el retrato no golpean.
+   - Al recargar la página siempre vuelve a pixel art (no se guarda la elección).
+   ============================================================================ */
+(() => {
+  "use strict";
+
+  const portrait = document.getElementById("cs-portrait");
+  const photo = portrait?.querySelector(".cs-photo");
+  const button = portrait?.querySelector(".cs-photo-toggle");
+  if (!portrait || !photo || !button) return;
+
+  const CANDIDATES = [
+    "Imagenes/foto-pablo.jpg",
+    "Imagenes/foto-pablo.jpeg",
+    "Imagenes/foto-pablo.webp",
+    "Imagenes/foto-pablo.png",
+    "Imagenes/retrato.jpg",
+    "Imagenes/retrato.webp",
+    "Imagenes/retrato.png",
+  ];
+
+  const isEn = () => document.documentElement.lang === "en";
+  const LABELS = {
+    es: { toPhoto: "Foto real", toPixel: "Pixel art", alt: "Foto de Pablo" },
+    en: { toPhoto: "Real photo", toPixel: "Pixel art", alt: "Photo of Pablo" },
+  };
+
+  let found = false;
+  let swapTimer = 0;
+
+  // La foto vive en un hueco propio: debajo del botón/rótulos y encima de la placa del nombre.
+  const caption = portrait.querySelector(".cs-id");
+  function layout() {
+    if (!portrait.getBoundingClientRect().height) return;
+    const top = (button.offsetTop || 64) + (button.offsetHeight || 28) + 12;
+    const bottom = (caption ? caption.getBoundingClientRect().height : 0) + 12;
+    portrait.style.setProperty("--photo-top", `${Math.round(top)}px`);
+    portrait.style.setProperty("--photo-bottom", `${Math.round(bottom)}px`);
+  }
+
+  function paint() {
+    const on = portrait.classList.contains("is-photo");
+    const copy = LABELS[isEn() ? "en" : "es"];
+    const text = button.querySelector(".cs-photo-toggle-text");
+    if (text) text.textContent = on ? copy.toPixel : copy.toPhoto;
+    button.setAttribute("aria-pressed", String(on));
+    button.setAttribute(
+      "aria-label",
+      isEn()
+        ? (on ? "Switch portrait to pixel art" : "Switch portrait to real photo")
+        : (on ? "Cambiar el retrato a pixel art" : "Cambiar el retrato a foto real"),
+    );
+    photo.alt = copy.alt;
+    photo.hidden = !on;
+    layout();
+  }
+
+  function setMode(on, { save = true, animate = true } = {}) {
+    if (on && !found) return;
+    portrait.classList.toggle("is-photo", on);
+    if (animate) {
+      portrait.classList.remove("is-swapping");
+      void portrait.offsetWidth;
+      portrait.classList.add("is-swapping");
+      clearTimeout(swapTimer);
+      swapTimer = setTimeout(() => portrait.classList.remove("is-swapping"), 520);
+    }
+    paint();
+  }
+
+  button.addEventListener("click", (event) => {
+    event.stopPropagation(); // no cuenta como golpe al personaje
+    if (portrait.classList.contains("is-ko")) return;
+    setMode(!portrait.classList.contains("is-photo"));
+  });
+
+  // En modo foto, el retrato no recibe golpes (frena el clic antes de los manejadores del documento).
+  portrait.addEventListener("click", (event) => {
+    if (portrait.classList.contains("is-photo")) event.stopPropagation();
+  });
+
+  new MutationObserver(paint).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["lang"],
+  });
+
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(layout);
+    ro.observe(portrait);
+    if (caption) ro.observe(caption);
+  } else {
+    window.addEventListener("resize", layout);
+  }
+  if (document.fonts?.ready) document.fonts.ready.then(layout);
+
+  // Busca la foto; solo entonces aparece el botón.
+  (function tryNext(i) {
+    if (i >= CANDIDATES.length) return;
+    const probe = new Image();
+    probe.onload = () => {
+      found = true;
+      photo.src = CANDIDATES[i];
+      button.hidden = false;
+      paint(); // siempre arranca en pixel art
+    };
+    probe.onerror = () => tryNext(i + 1);
+    probe.src = CANDIDATES[i];
+  })(0);
+
+  paint();
 })();

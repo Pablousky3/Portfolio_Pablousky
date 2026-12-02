@@ -13,7 +13,11 @@
     <title>Pablo · Proyecto</title>
 
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css?v=67" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Press+Start+2P&family=VT323&family=Cinzel:wght@400;600&display=swap" />
+    <link rel="stylesheet" href="styles.css?v=108" />
+    
   </head>
   <body data-page="project">
     <div class="site-shell project-site-shell">
@@ -30,7 +34,7 @@
               alt="Personaje de Pablo"
             />
           </span>
-          <span><b>Pablo</b><small>GAME DESIGN / DEV</small></span>
+          <span><b>Pablo</b><small>NARRATIVE &amp; SYSTEMS DESIGN · AI ENGINEER</small></span>
         </a>
         <button
           type="button"
@@ -41,19 +45,26 @@
         >
           ☰
         </button>
-        <div class="language-switcher" role="group" aria-label="Cambiar idioma">
-          <button type="button" class="is-active" data-language="es">ES</button
-          ><span>/</span><button type="button" data-language="en">EN</button>
+        <div class="language-switcher lang-dropdown" role="group" aria-label="Cambiar idioma">
+          <button type="button" class="lang-current" aria-expanded="false" aria-controls="lang-menu" aria-label="Idioma: Español">
+            <span class="lang-flag lang-flag--es" aria-hidden="true"></span>
+            <span class="lang-caret" aria-hidden="true">▾</span>
+          </button>
+          <ul class="lang-menu" id="lang-menu" hidden>
+            <li><button type="button" class="is-active" data-language="es" aria-pressed="true"><span class="lang-flag lang-flag--es" aria-hidden="true"></span><span>Español</span></button></li>
+            <li><button type="button" data-language="en" aria-pressed="false"><span class="lang-flag lang-flag--en" aria-hidden="true"></span><span>English</span></button></li>
+          </ul>
         </div>
         <nav
           class="main-nav"
           id="primary-navigation"
           aria-label="Navegación principal"
         >
-          <a href="index.html#about">Sobre mí</a>
           <a href="index.html#projects">Proyectos</a>
+          <a href="index.html#about">Sobre mí</a>
+          <a href="index.html#process" class="fx-nav-process" data-es="Proceso" data-en="Process">Proceso</a>
           <a href="index.html#skills">Habilidades</a>
-          <a href="index.html#documents">Documentación</a>
+          <a href="index.html#documents">Investigación</a>
           <a href="index.html#awards">Reconocimientos</a>
           <a href="index.html#experience">Experiencia</a>
           <a class="nav-cta" href="index.html#contact">Contacto ↗</a>
@@ -74,6 +85,6 @@
     </div>
 
     <!-- Lógica compartida: traducción y contenido de proyecto. -->
-    <script src="script.js?v=58"></script>
+    <script src="script.js?v=108"></script>
   </body>
 </html>
