@@ -1522,8 +1522,8 @@ const siteCopy = {
           name: { es: "Narrativa", en: "Narrative" },
           tagline: { es: "Historia y mundo", en: "Story and world" },
           text: {
-            es: "Empiezo por la pregunta que sostiene todo: qué quiere contar el juego. Diseño personajes, diálogos y reglas del mundo para que la historia no decore el sistema, sino que lo explique.",
-            en: "I start with the question that holds everything together: what the game wants to say. I design characters, dialogue and world rules so the story doesn’t decorate the system — it explains it.",
+            es: "Diseño personajes, diálogos y reglas del mundo para que la historia explique el sistema.",
+            en: "I design characters, dialogue and world rules so the story explains the system.",
           },
           core: ["narrative", "visual"],
           affinity: { narrative: 10, systems: 7, prototyping: 7, ux: 8, programming: 5, visual: 9 },
@@ -1536,8 +1536,8 @@ const siteCopy = {
           name: { es: "Sistemas", en: "Systems" },
           tagline: { es: "Reglas y ritmo", en: "Rules and pacing" },
           text: {
-            es: "Diseño las reglas que hacen que una decisión importe: progresión, economía, ritmo y feedback. Me interesa que el jugador entienda el sistema jugando, sin necesidad de un manual.",
-            en: "I design the rules that make a decision matter: progression, economy, pacing and feedback. I want players to understand the system by playing, without needing a manual.",
+            es: "Diseño las reglas que hacen que una decisión importe: progresión, ritmo y feedback.",
+            en: "I design the rules that make a decision matter: progression, pacing and feedback.",
           },
           core: ["systems", "prototyping"],
           affinity: { narrative: 7, systems: 10, prototyping: 9, ux: 8, programming: 7, visual: 6 },
@@ -1550,8 +1550,8 @@ const siteCopy = {
           name: { es: "Prototipo", en: "Prototype" },
           tagline: { es: "Prototipado, UX/UI y pruebas", en: "Prototyping, UX/UI and testing" },
           text: {
-            es: "Diseño flujos e interfaces claras y accesibles; las convierto en prototipos, las pruebo con personas y las ajusto con su feedback.",
-            en: "I design clear, accessible flows and interfaces, turn them into prototypes, test them with people and refine them through feedback.",
+            es: "Convierto flujos e interfaces en prototipos, los pruebo con personas y los ajusto.",
+            en: "I turn flows and interfaces into prototypes, test them with people and refine them.",
           },
           core: ["prototyping", "ux", "programming"],
           affinity: { narrative: 6, systems: 8, prototyping: 10, ux: 8, programming: 8, visual: 6 },
@@ -2446,9 +2446,6 @@ function renderDocumentSheet(animate) {
   const action = linked
     ? `<a class="dx-btn dx-btn--doc" href="${dxEsc(item.url)}" target="_blank" rel="noopener noreferrer">${dxEsc(c.viewDocument)} ↗</a>`
     : `<button type="button" class="dx-btn dx-btn--doc" disabled aria-disabled="true">${dxEsc(c.viewDocument)}</button><p class="dx-pending">${dxEsc(tr("Documento por publicar"))}</p>`;
-  const row = (label, value) =>
-    `<div class="dx-row"><dt>${dxEsc(label)}</dt><dd>${dxEsc(dxValue(value) || c.undocumented)}</dd></div>`;
-
   host.innerHTML = `<article class="dx-paper${animate ? " is-opening" : ""}" aria-labelledby="dx-sheet-title">
     <header class="dx-tab"><span class="dx-tab-code">${dxCode(index)}</span><span class="dx-tab-cat">${dxEsc(tr(item.label))}</span></header>
     <span class="dx-corner" aria-hidden="true"></span>
@@ -2467,12 +2464,6 @@ function renderDocumentSheet(animate) {
       <figcaption>${dxEsc(item.format)}</figcaption>
     </figure>
     <p class="dx-body">${dxEsc(tr(item.description))}</p>
-    <dl class="dx-form">
-      ${row(c.project, item.project)}
-      ${row(c.format, item.format)}
-      ${row(c.year, item.year)}
-      ${row(c.languages, item.languages)}
-    </dl>
     <div class="dx-actions">
       ${action}
     </div>
@@ -2721,7 +2712,7 @@ function renderAboutCharacter() {
   const focusTarget = $("#about-focus");
   const attributesTarget = $("#about-attributes");
   const passivesTarget = $("#about-passives");
-  if (!focusTarget || !attributesTarget || !passivesTarget) return;
+  if (!focusTarget) return;
   const characterCopy = siteCopy.about.character;
 
   focusTarget.innerHTML = characterCopy.focuses
@@ -2745,7 +2736,7 @@ function renderAboutCharacter() {
     )
     .join("");
 
-  attributesTarget.innerHTML = characterCopy.attributes
+  if (attributesTarget) attributesTarget.innerHTML = characterCopy.attributes
     .map(
       (attribute) => `
         <div class="cs-attr" data-attribute="${attribute.id}">
@@ -2761,7 +2752,7 @@ function renderAboutCharacter() {
     )
     .join("");
 
-  passivesTarget.innerHTML = characterCopy.passives
+  if (passivesTarget) passivesTarget.innerHTML = characterCopy.passives
     .map(
       (passive) => `
         <article class="cs-passive">
@@ -3342,113 +3333,128 @@ function bagSkill(c, k) {
   };
 }
 
+/* HABILIDADES · versión simple con estética de mazmorras y dragones.
+   Cuatro "clases" (tarjetas). Cada habilidad es un desplegable con su nivel (gemas) y una línea de explicación. */
+const DQ_COPY = {
+  es: {
+    sheet: "Hoja de personaje", legend: "Nivel de dominio", hint: "Pulsa una habilidad para ver qué significa.",
+    tools: "Herramientas",
+    tag: ["Clase principal · Maestro de mazmorra", "Clase secundaria · Hechicero", "Clase secundaria · Artífice", "Clase secundaria · Cartógrafo"],
+    tagline: [
+      "Las reglas son el idioma del juego.",
+      "Una herramienta para explorar, no para decidir por mí.",
+      "Lo justo para que una idea se pueda jugar.",
+      "Pensar con claridad y dar identidad a las ideas.",
+    ],
+  },
+  en: {
+    sheet: "Character sheet", legend: "Mastery level", hint: "Tap a skill to see what it means.",
+    tools: "Tools",
+    tag: ["Main class · Dungeon Master", "Subclass · Sorcerer", "Subclass · Artificer", "Subclass · Cartographer"],
+    tagline: [
+      "Rules are the language of the game.",
+      "A tool for exploring, not for deciding for me.",
+      "Just enough to make an idea playable.",
+      "Thinking clearly and giving ideas an identity.",
+    ],
+  },
+};
+
+/* [nombre ES, nombre EN, explicación ES, explicación EN] en el mismo orden que skills[c].items */
+const DQ_SKILLS = [
+  [
+    ["Narrativa", "Narrative", "Historia, personajes y diálogos que encajan con las mecánicas.", "Story, characters and dialogue that fit the mechanics."],
+    ["Level design", "Level design", "Espacios, recorridos y ritmo para que cada nivel enseñe y rete.", "Spaces, routes and pacing so each level teaches and challenges."],
+    ["Sistemas", "Systems", "Reglas, progresión y recursos que se equilibran entre sí.", "Rules, progression and resources that balance each other."],
+    ["UX/UI", "UX/UI", "Interfaces claras e intuitivas para el jugador.", "Clear, intuitive interfaces for the player."],
+    ["Prototipado y testeo", "Prototyping & testing", "Prototipos rápidos para probar ideas y corregirlas pronto.", "Quick prototypes to test ideas and fix them early."],
+    ["Documentación", "Documentation", "Documentos claros para que todo el equipo vaya a una.", "Clear documents so the whole team stays aligned."],
+    ["Gamificación", "Gamification", "Mecánicas de juego aplicadas a experiencias que no son juegos.", "Game mechanics applied to experiences that are not games."],
+  ],
+  [
+    ["Fundamentos de IA", "AI fundamentals", "Base de conceptos de IA y Machine Learning.", "Core AI and Machine Learning concepts."],
+    ["Prompting", "Prompting", "Prompts precisos para obtener buenos resultados.", "Precise prompts for reliable results."],
+    ["Herramientas de IA", "AI tools", "IA para generar contenido y automatizar tareas.", "AI for generating content and automating tasks."],
+    ["Análisis de datos", "Data analysis", "IA para analizar e interpretar datos.", "AI to analyse and interpret data."],
+    ["Optimización", "Optimisation", "Elegir la herramienta de IA adecuada para cada proyecto.", "Choosing the right AI tool for each project."],
+  ],
+  [
+    ["C# (Unity)", "C# (Unity)", "Mecánicas y sistemas en Unity con C#.", "Mechanics and systems in Unity with C#."],
+    ["Blueprints (Unreal)", "Blueprints (Unreal)", "Mecánicas y sistemas en Unreal con Blueprints.", "Mechanics and systems in Unreal with Blueprints."],
+    ["HTML, CSS y JS", "HTML, CSS & JS", "Páginas web con diseño y funcionalidad.", "Websites with design and functionality."],
+    ["C++ (aprendiendo)", "C++ (learning)", "Aprendiendo C++ para ampliar mi base.", "Learning C++ to widen my foundation."],
+  ],
+  [
+    ["Pixel art", "Pixel art", "Sprites y pequeños elementos visuales en pixel art.", "Sprites and small visual elements in pixel art."],
+    ["Bocetado", "Sketching", "Bocetos rápidos para desarrollar ideas.", "Quick sketches to develop ideas."],
+    ["Diseño de mapas", "Map design", "Mapas y niveles en cuadrícula.", "Grid-based maps and levels."],
+    ["Documentación visual", "Visual documentation", "Dibujos y esquemas para explicar mecánicas.", "Drawings and diagrams to explain mechanics."],
+  ],
+];
+
 function renderSkills() {
   const target = $("#skills-list");
   if (!target) return;
-  const U = BAG_UI[language === "en" ? "en" : "es"];
-  const totalSkills = skills.reduce((n, s) => n + s.items.length, 0);
-  const totalTools = skills.reduce((n, s) => n + s.tools.length, 0);
+  const L = language === "en" ? 1 : 0;
+  const U = DQ_COPY[L ? "en" : "es"];
+  const gems = (n) => [1, 2, 3, 4, 5].map((g) => `<i${g <= n ? ' class="on"' : ""}></i>`).join("");
 
-  const tabs = [
-    `<button type="button" class="bp-tab" role="tab" id="bp-tab-all" aria-controls="bp-branches" data-tab="all" aria-selected="${bagState.tab === "all"}" tabindex="${bagState.tab === "all" ? 0 : -1}">
-      <span class="bp-tab-ring">${BAG_ALL_ICON}</span><span class="bp-tab-label">${U.all}</span></button>`,
-    ...skills.map((s, c) => `
-      <button type="button" class="bp-tab" role="tab" id="bp-tab-${c}" aria-controls="bp-branch-${c}" data-tab="${c}" aria-selected="${bagState.tab === String(c)}" tabindex="${bagState.tab === String(c) ? 0 : -1}">
-        <span class="bp-tab-ring">${BAG_CAT_ICONS[c]}</span><span class="bp-tab-label">${tr(s.title)}</span>${c === 0 ? `<span class="bp-tab-core">${U.core}</span>` : ""}
-      </button>`),
-  ].join("");
-
-  const loadouts = SKILL_BUILDS.map((b) =>
-    `<button type="button" class="bp-loadout" data-build="${b.id}" aria-pressed="false"><span class="bp-loadout-icon" aria-hidden="true">${b.icon}</span><span>${tr(b.title)}</span></button>`
-  ).join("");
-
-  const branches = skills.map((skill, c) => {
-    const slots = skill.items.map((_, k) => {
-      const s = bagSkill(c, k);
-      const diamonds = [1, 2, 3, 4, 5].map((n) => `<i${n <= s.level ? ' class="on"' : ""}></i>`).join("");
+  const cards = skills.map((skill, c) => {
+    const rows = skill.items.map((_, k) => {
+      const d = DQ_SKILLS[c][k];
+      const level = BAG_LEVELS[c][k];
       return `
-        <li class="bp-slot-item">
-          <button type="button" class="bp-slot" data-skill="${s.key}" aria-pressed="false" tabindex="-1"
-            aria-label="${s.name}, ${U.level} ${s.level}/5, ${tr(skill.title)}">
-            <span class="bp-slot-icon">${bagPixel(BAG_ICON_MAP[c][k])}</span>
-            <span class="bp-slot-name">${s.name}</span>
-            <span class="bp-level" aria-hidden="true">${diamonds}</span>
-          </button>
-          <button type="button" class="bp-equipped-reveal" data-show-equipped hidden aria-label="${U.showEquipped}" title="${U.showEquipped}">E</button>
+        <li>
+          <details class="dq-skill" name="dq-${c}">
+            <summary>
+              <span class="dq-skill-name">${d[L]}</span>
+              <span class="dq-gems" role="img" aria-label="${U.legend} ${level}/5">${gems(level)}</span>
+            </summary>
+            <p>${d[2 + L]}</p>
+          </details>
         </li>`;
     }).join("");
 
     const tools = skill.tools.map((tool) => `
-      <span class="bp-tool-item">
-        <button type="button" class="bp-tool" data-tool="${skillBuildToolId(tool.name)}" data-branch="${c}" aria-pressed="false"
-          title="${tr(tool.name)}" aria-label="${tr(tool.name)}">
-          <img src="${tool.image}" alt="">
-        </button>
-        <button type="button" class="bp-equipped-reveal" data-show-equipped hidden aria-label="${U.showEquipped}" title="${U.showEquipped}">E</button>
-      </span>`).join("");
+      <span class="dq-tool" title="${tool.name}"><img src="${tool.image}" alt="${tool.name}" loading="lazy"></span>`).join("");
 
     return `
-      <section class="bp-branch${c === 0 ? " is-core" : ""}" id="bp-branch-${c}" role="tabpanel" aria-labelledby="bp-tab-${c}" data-branch="${c}" style="--c:${BAG_ACCENTS[c]}" aria-label="${tr(skill.title)}">
-        <header class="bp-branch-head">
-          <span class="bp-branch-icon">${BAG_CAT_ICONS[c]}</span>
+      <article class="dq-card${c === 0 ? " is-main" : ""}" style="--dq-c:${["#e8541f", "#8b6bd6", "#d9a441", "#3fae8a"][c]}">
+        <header class="dq-card-head">
+          <span class="dq-icon">${BAG_CAT_ICONS[c]}</span>
           <div>
-            <p class="bp-branch-kind">${c === 0 ? U.kindCore : U.kindSupport}</p>
+            <p class="dq-tag">${U.tag[c]}</p>
             <h3>${tr(skill.title)}</h3>
           </div>
-          <span class="bp-branch-count">${skill.items.length} ${U.skillsWord} · ${skill.tools.length} ${U.toolsWord}</span>
         </header>
-        <p class="bp-branch-desc">${tr(skill.description)}</p>
-        <div class="bp-rule" aria-hidden="true"><i></i></div>
-        <ul class="bp-slots" role="group" aria-label="${U.slots} · ${tr(skill.title)}">${slots}</ul>
-        <div class="bp-tools">
-          <div class="bp-tools-label"><span>${U.toolsLabel}</span><b>${skill.tools.length}</b></div>
-          <div class="bp-tool-row">${tools}</div>
-        </div>
-        <aside class="bp-inspector" data-branch="${c}" aria-label="${U.hudTitle} · ${tr(skill.title)}">
-          <button type="button" class="bp-inspector-close" aria-label="${U.close}">×</button>
-          <div class="bp-inspector-body" aria-live="polite"></div>
-        </aside>
-      </section>`;
+        <p class="dq-tagline">${U.tagline[c]}</p>
+        <ul class="dq-skills">${rows}</ul>
+        <div class="dq-tools"><span class="dq-tools-label">${U.tools}</span><div class="dq-tool-row">${tools}</div></div>
+      </article>`;
   }).join("");
 
   target.innerHTML = `
-    <div class="bp">
-      <div class="bp-hud">
-        <div class="bp-hud-title"><b>${U.hudTitle}</b><span>${U.hudSub}</span></div>
-        <p class="bp-hud-count" aria-live="polite"></p>
+    <div class="dq">
+      <div class="dq-bar">
+        <b>${U.sheet}</b>
+        <span class="dq-legend">${U.legend} <span class="dq-gems" aria-hidden="true">${gems(5)}</span></span>
       </div>
-      <div class="bp-tabs" role="tablist" aria-label="${U.tabs}">${tabs}</div>
-      <div class="bp-loadouts" role="group" aria-label="${U.prev}">
-        <span class="bp-loadouts-label">${U.loadouts}</span>
-        <div class="bp-loadout-list">${loadouts}</div>
-        <button type="button" class="bp-clear" disabled>${U.clear}</button>
-      </div>
-      <div class="bp-summary" hidden aria-live="polite"></div>
-      <div class="bp-body">
-        <div class="bp-branches" id="bp-branches">${branches}</div>
-      </div>
-      <p class="bp-hint">${U.hint}</p>
+      <div class="dq-grid">${cards}</div>
+      <p class="dq-hint">${U.hint}</p>
     </div>`;
 
-  /* Si falla una imagen de herramienta, se muestran las iniciales */
-  target.querySelectorAll(".bp-tool img").forEach((img) => {
-    const btn = img.closest(".bp-tool");
+  /* Si falla el logo de una herramienta, se muestran sus iniciales */
+  target.querySelectorAll(".dq-tool img").forEach((img) => {
     const fallback = () => {
-      if (btn.dataset.missing) return;
-      btn.dataset.missing = "1";
+      const slot = img.closest(".dq-tool");
+      if (!slot || slot.dataset.missing) return;
+      slot.dataset.missing = "1";
       img.remove();
-      btn.append((btn.title || "APP").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase());
+      slot.append((slot.title || "APP").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase());
     };
     img.addEventListener("error", fallback, { once: true });
     if (img.complete && !img.naturalWidth) fallback();
   });
-
-  bagBind(target);
-  bagPaintTabs(target);
-  bagPaintEquip(target);
-  bagPaintSelection(target);
-  bagPaintInspector(target);
-  bagInitRoving(target);
 }
 
 /* ---------- Pintado ---------- */
@@ -7123,6 +7129,20 @@ function setupFloatingPhysics() {
       act: "ACT I",
       status: "done",
       experience: experiences[0],
+      kind: "course",
+      lede: {
+        es: "Estudios en Diseño y Desarrollo de Videojuegos con especialización en la rama de Diseño: de la idea inicial al proyecto completo y jugable.",
+        en: "Game Design and Development studies specialising in the Design pathway: from the first idea to a complete, playable project.",
+      },
+      type: { es: "Formación", en: "Education" },
+      flow: {
+        es: ["Idea", "Prototipo", "Prueba", "Iteración"],
+        en: ["Idea", "Prototype", "Playtest", "Iterate"],
+      },
+      example: {
+        es: "Una mecánica de salto se monta primero con bloques grises. Si los testers fallan siempre el mismo hueco, se ajusta la distancia o el margen de error y se vuelve a probar antes de pensar en el arte.",
+        en: "A jump mechanic is first built with grey blocks. If testers keep failing the same gap, the distance or the margin for error is adjusted and tested again before any art is considered.",
+      },
       role: { es: "Diseño y Desarrollo de Videojuegos y Entornos Virtuales", en: "Game Design and Virtual Environments" },
       org: "UDIT",
       dates: "2022 — 2026",
@@ -7151,6 +7171,20 @@ function setupFloatingPhysics() {
       act: "ACT II",
       status: "done",
       experience: experiences[3],
+      kind: "work",
+      lede: {
+        es: "Prácticas diseñando escape rooms para grupos de jugadores reales: retos, recorridos, pistas y pruebas con público.",
+        en: "Internship designing escape rooms for real groups of players: challenges, flows, clues and playtests with an audience.",
+      },
+      type: { es: "Prácticas", en: "Internship" },
+      flow: {
+        es: ["Reto", "Prueba con un grupo", "Observación", "Ajuste"],
+        en: ["Challenge", "Group playtest", "Observation", "Adjustment"],
+      },
+      example: {
+        es: "Si un grupo tarda demasiado en encontrar una pista, no se le explica nada: se observa por dónde busca, se cambia la pista de sitio o se hace más visible, y se prueba con el siguiente grupo.",
+        en: "If a group takes too long to find a clue, nothing is explained to them: you watch where they search, move the clue or make it more visible, and test it with the next group.",
+      },
       role: { es: "Prácticas diseñando Escape Rooms", en: "Escape Room Design Internship" },
       org: "Icarus Escape",
       dates: "2024 — 2025",
@@ -7179,6 +7213,27 @@ function setupFloatingPhysics() {
       act: "ACT III",
       status: "done",
       experience: experiences[1],
+      kind: "course",
+      lede: {
+        es: "Primer contacto con la IA aplicada: qué puede y qué no puede hacer cada herramienta, y cómo usarla con criterio en procesos creativos.",
+        en: "First contact with applied AI: what each tool can and cannot do, and how to use it with judgement in creative processes.",
+      },
+      type: { es: "Curso", en: "Course" },
+      flow: {
+        es: ["Pregunta", "Prompt", "Respuesta", "Revisión"],
+        en: ["Question", "Prompt", "Answer", "Review"],
+      },
+      example: {
+        es: "Un buen prompt aporta contexto, límites y formato, y la respuesta siempre se revisa antes de usarla.",
+        en: "A good prompt provides context, limits and format, and the answer is always reviewed before it is used.",
+      },
+      compare: {
+        bad: { es: "Dame ideas para un juego.", en: "Give me ideas for a game." },
+        good: {
+          es: "Propón 5 mecánicas de puzle cooperativo para 2 jugadores, partidas de 10 minutos y sin texto en pantalla. Resume cada una en dos líneas.",
+          en: "Suggest 5 co-op puzzle mechanics for 2 players, 10-minute sessions and no on-screen text. Summarise each in two lines.",
+        },
+      },
       role: { es: "Curso básico de IA Aplicada", en: "Basic Applied AI Course" },
       org: "UDIT",
       dates: "2024 — 2025",
@@ -7207,6 +7262,20 @@ function setupFloatingPhysics() {
       act: "ACT IV",
       status: "done",
       experience: experiences[2],
+      kind: "course",
+      lede: {
+        es: "Uso práctico de la IA para analizar información, automatizar tareas y apoyar decisiones sin perder el control humano del proyecto.",
+        en: "Practical use of AI to analyse information, automate tasks and support decisions without losing human control of the project.",
+      },
+      type: { es: "Curso", en: "Course" },
+      flow: {
+        es: ["Tarea repetitiva", "Automatizar", "Validar", "Decidir"],
+        en: ["Repetitive task", "Automate", "Validate", "Decide"],
+      },
+      example: {
+        es: "Clasificar con ayuda de IA los comentarios de unos playtests por tema (controles, dificultad, claridad). Antes de usar las conclusiones se revisa a mano una muestra, y la decisión final la toma la persona.",
+        en: "Using AI to sort playtest comments by topic (controls, difficulty, clarity). Before using the conclusions, a sample is checked by hand, and the final decision is made by a person.",
+      },
       role: { es: "Curso intermedio de IA Aplicada", en: "Intermediate Applied AI Course" },
       org: "UDIT",
       dates: "2025 — 2026",
@@ -7234,19 +7303,36 @@ function setupFloatingPhysics() {
   ];
 
   const TX = {
-    es: { clear: "STAGE CLEAR!", open: "Ver informe de etapa", close: "Ocultar informe",
-          challenge: "Reto principal", result: "Resultado / aprendizaje", goal: "Meta",
-          description: "Descripción", areas: "Principales áreas trabajadas", learned: "Lo que aprendí",
+    es: { clear: "STAGE CLEAR!", goal: "Meta",
+          contentCourse: "Contenido", contentWork: "Qué hice",
+          descTitle: "Descripción", areasSub: "Qué se trabaja", doTitle: "Tareas en detalle", howTitle: "Cómo lo hice",
+          challenge: "Reto principal", result: "Resultado",
+          crTitle: "Reto y resultado", example: "Ejemplo práctico", flowLabel: "Cómo se trabaja",
+          exampleNote: "Ejemplo ilustrativo del tipo de trabajo realizado en esta etapa.",
+          bad: "Antes · prompt vago", good: "Después · prompt preciso",
+          learned: "Lo que aprendí",
           imageMissing: "Imagen no disponible",
           goalHint: "Recorre todas las etapas para activar la moneda", goalDone: "Nivel completado",
           coin: "Recoger la moneda de meta", label: "Mapa de experiencia" },
-    en: { clear: "STAGE CLEAR!", open: "View stage report", close: "Hide report",
-          challenge: "Main challenge", result: "Result / learning", goal: "Finish line",
-          description: "Description", areas: "Main areas covered", learned: "What I learned",
+    en: { clear: "STAGE CLEAR!", goal: "Finish line",
+          contentCourse: "Content", contentWork: "What I did",
+          descTitle: "Description", areasSub: "What is covered", doTitle: "Tasks in detail", howTitle: "How I did it",
+          challenge: "Main challenge", result: "Result",
+          crTitle: "Challenge and result", example: "Practical example", flowLabel: "How the work flows",
+          exampleNote: "Illustrative example of the kind of work done in this stage.",
+          bad: "Before · vague prompt", good: "After · precise prompt",
+          learned: "What I learned",
           imageMissing: "Image unavailable",
           goalHint: "Explore every stage to activate the coin", goalDone: "Level complete",
           coin: "Collect the finish coin", label: "Experience map" },
   };
+
+  /* Desplegable de la ficha (cerrado por defecto; recuerda si el usuario lo abrió). */
+  const fold = (i, key, label, inner) =>
+    `<details class="ov-fold ov-fold--${key}" data-fold="${i}:${key}"${opened.has(i + ":" + key) ? " open" : ""}>
+       <summary><span class="ov-fold-title">${label}</span><i aria-hidden="true"></i></summary>
+       <div class="ov-fold-body">${inner}</div>
+     </details>`;
 
   const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
   const pick = (v) => (v && typeof v === "object" ? (v[lang()] ?? v.es) : v);
@@ -7285,40 +7371,72 @@ function setupFloatingPhysics() {
 
     const stages = STAGES.map((s, i) => {
       const experience = s.experience;
-      const isOpen = opened.has(i);
-      const cls = ["ov-stage", reached.has(i) ? "is-cleared is-instant" : "", isOpen ? "is-open" : ""].join(" ").trim();
-      const points = (pick(s.points) || []).map((p) => `<li>${esc(p)}</li>`).join("");
-      const areas = (pick(experience.areas) || []).map((p) => `<li>${esc(p)}</li>`).join("");
-      const learnedPoints = (pick(experience.learnedPoints) || []).map((p) => `<li>${esc(p)}</li>`).join("");
+      const cls = ["ov-stage", reached.has(i) ? "is-cleared is-instant" : ""].join(" ").trim();
+      const title = pick(experience.title);
+      const li = (arr) => (arr || []).map((p) => `<li>${esc(p)}</li>`).join("");
+      const points = li(pick(s.points));
+      const learnedPoints = li(pick(experience.learnedPoints));
+      const flow = (pick(s.flow) || []).map((p, k) => `<li><b>${k + 1}</b><span>${esc(p)}</span></li>`).join("");
+      const compare = s.compare
+        ? `<div class="ov-compare">
+             <div class="ov-compare-item ov-compare-item--bad"><span>${t.bad}</span><p>${esc(pick(s.compare.bad))}</p></div>
+             <div class="ov-compare-item ov-compare-item--good"><span>${t.good}</span><p>${esc(pick(s.compare.good))}</p></div>
+           </div>`
+        : "";
+
+      const areas = li(pick(experience.areas).map((p) => String(p).replace(/\.$/, "")));
+      const isWork = s.kind === "work";
+      const exampleInner = `
+          ${isWork ? "" : `<p class="ov-flow-label">${t.flowLabel}</p>`}
+          <ol class="ov-flow">${flow}</ol>
+          <p>${esc(pick(s.example))}</p>
+          ${compare}
+          <p class="ov-note">${t.exampleNote}</p>`;
+      const crInner = `
+          <div class="ov-duo">
+            <div class="ov-mini ov-mini--challenge"><h5>${t.challenge}</h5><p>${esc(pick(s.challenge))}</p></div>
+            <div class="ov-mini ov-mini--result"><h5>${t.result}</h5><p>${esc(pick(s.result))}</p></div>
+          </div>`;
+      const learnedInner = `<p>${esc(pick(experience.learned))}</p><ul class="ov-items ov-checks">${learnedPoints}</ul>`;
+
+      /* Prácticas / trabajo: qué hice y cómo. Cursos y formación: descripción y lo aprendido. */
+      const folds = (isWork
+        ? [
+            fold(i, "do", t.doTitle, `<ul class="ov-items">${areas}</ul>`),
+            fold(i, "how", t.howTitle, exampleInner),
+            fold(i, "cr", t.crTitle, crInner),
+            fold(i, "le", t.learned, learnedInner),
+          ]
+        : [
+            fold(i, "de", t.descTitle, `<p>${esc(pick(experience.description))}</p><p class="ov-sub">${t.areasSub}</p><ul class="ov-items">${areas}</ul>`),
+            fold(i, "le", t.learned, learnedInner),
+            fold(i, "ex", t.example, exampleInner),
+          ]
+      ).join("");
+
       return `
-        <li class="${cls}" data-stage="${i}">
+        <li class="${cls}" data-stage="${i}" data-kind="${isWork ? "work" : "course"}">
           <span class="ov-node" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
           <article class="ov-card">
             <header class="ov-card-head">
               <span class="ov-act">${esc(s.act)}</span>
+              <span class="ov-type">${esc(pick(s.type))}</span>
               <span class="ov-stamp">${t.clear}</span>
             </header>
-            <div class="ov-cover">
-              <img src="${esc(experience.image)}" alt="" loading="lazy">
-              <span class="ov-cover-fallback" hidden>${t.imageMissing}</span>
-            </div>
-            <h3 class="ov-role">${esc(pick(experience.title))}</h3>
-            <p class="ov-meta"><span class="ov-org">${esc(experience.organization)}</span><time>${esc(experience.date)}</time></p>
-            <ul class="ov-points">${points}</ul>
-            <button type="button" class="ov-report-btn" aria-expanded="${isOpen}" aria-controls="ov-report-${i}">
-              <span class="ov-report-label">${isOpen ? t.close : t.open}</span><i aria-hidden="true"></i>
-            </button>
-            <div class="ov-report" id="ov-report-${i}">
-              <div class="ov-report-clip">
-                <div class="ov-report-body">
-                  <section><h4>${t.challenge}</h4><p>${esc(pick(s.challenge))}</p></section>
-                  <section><h4>${t.result}</h4><p>${esc(pick(s.result))}</p></section>
-                  <section class="ov-report-full"><h4>${t.description}</h4><p>${esc(pick(experience.description))}</p></section>
-                  <section class="ov-report-full"><h4>${t.areas}</h4><ul class="ov-report-list">${areas}</ul></section>
-                  <section class="ov-report-full"><h4>${t.learned}</h4><p>${esc(pick(experience.learned))}</p><ul class="ov-report-list">${learnedPoints}</ul></section>
-                </div>
+            <div class="ov-top">
+              <figure class="ov-cover">
+                <img src="${esc(experience.image)}" alt="${esc(title)}" loading="lazy" decoding="async">
+                <span class="ov-cover-fallback" hidden>${t.imageMissing}</span>
+              </figure>
+              <div class="ov-top-info">
+                <h3 class="ov-role">${esc(title)}</h3>
+                <p class="ov-meta"><span class="ov-org">${esc(experience.organization)}</span><time>${esc(experience.date)}</time></p>
+                <p class="ov-lede">${esc(pick(s.lede))}</p>
+                <p class="ov-kicker">${isWork ? t.contentWork : t.contentCourse}</p>
+                <ul class="ov-points">${points}</ul>
               </div>
             </div>
+            <div class="ov-folds">${folds}</div>
           </article>
         </li>`;
     }).join("");
@@ -7433,18 +7551,8 @@ function setupFloatingPhysics() {
     frame = requestAnimationFrame(() => { frame = 0; update(); });
   }
 
-  /* Informe de etapa + moneda de meta (delegación: sobrevive a los re-render) */
+  /* Moneda de meta (delegación: sobrevive a los re-render) */
   root.addEventListener("click", (e) => {
-    const btn = e.target.closest(".ov-report-btn");
-    if (btn) {
-      const li = btn.closest(".ov-stage");
-      const i = Number(li.dataset.stage);
-      const isOpen = li.classList.toggle("is-open");
-      if (isOpen) opened.add(i); else opened.delete(i);
-      btn.setAttribute("aria-expanded", String(isOpen));
-      btn.querySelector(".ov-report-label").textContent = TX[lang()][isOpen ? "close" : "open"];
-      return;
-    }
     if (e.target.closest(".ov-goal-coin")) {
       const G = window.pmmGame;
       if (!G || G.has("goal") || !goalEl.classList.contains("is-ready")) return;
@@ -7454,6 +7562,14 @@ function setupFloatingPhysics() {
       render();
     }
   });
+
+  /* Recordar qué desplegables están abiertos (sobreviven al cambio de idioma) */
+  root.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches("details.ov-fold")) return;
+    if (d.open) opened.add(d.dataset.fold); else opened.delete(d.dataset.fold);
+    measure(); schedule();
+  }, true);
 
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", () => { measure(); schedule(); });
@@ -7807,14 +7923,14 @@ function setupFloatingPhysics() {
   const COPY = {
     es: {
       headline: "Diseño juegos donde la <em>historia</em> y las <em>reglas</em> se explican entre sí.",
-      bio: "Me muevo entre {diseño}, {arte} y {código} porque una buena idea no se entiende hasta que se puede tocar. Empiezo por una pregunta, construyo algo pequeño, lo {pruebo} con alguien y ajusto con el {feedback}.",
+      bio: "Me muevo entre {diseño}, {arte} y {código}: una buena idea no se entiende hasta que se puede tocar. Construyo algo pequeño, lo {pruebo} y lo ajusto con {feedback}.",
       meta: "1P START · 3 estilos",
       p1: "P1 · Pablo",
       hits: "GOLPES",
     },
     en: {
       headline: "I design games where <em>story</em> and <em>rules</em> explain each other.",
-      bio: "I move between {design}, {art} and {code} because a good idea is often not understood until it can be touched. I start with a question, build something small, {test} it with someone and adjust with {feedback}.",
+      bio: "I move between {design}, {art} and {code}: a good idea isn't understood until it can be touched. I build something small, {test} it and refine it with {feedback}.",
       meta: "1P START · 3 styles",
       p1: "P1 · Pablo",
       hits: "HITS",
@@ -9125,4 +9241,904 @@ function setupFloatingPhysics() {
   })(0);
 
   paint();
+})();
+
+/* ===== Grimorio de habilidades integrado desde el código adjunto ===== */
+// 20. HABILIDADES · Grimorio de campaña (D&D): datos únicos, render e interacción.
+const skT = (value) => (Array.isArray(value) ? value[language === "en" ? 1 : 0] : value);
+const skS = (id, branch, level, name, what, how, when) => ({ id, branch, level, name, what, how, when });
+const skB = (id, icon, name, what, how, when, skills, tools) => ({ id, icon, name, what, how, when, skills, tools });
+const SK_IMG = "Imagenes/Habilidades/Aplicaciones/";
+
+const SK_ICONS = {
+  design: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2z"/><path d="M12 2.5v19M3.5 7.2l17 9.6M20.5 7.2l-17 9.6"/></svg>`,
+  ai: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>`,
+  code: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>`,
+  art: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>`,
+};
+
+const SK = {
+  ui: {
+    es: {
+      title: "Grimorio de habilidades",
+      sub: "Diseño como rama troncal; IA, programación y arte como ramas que se combinan.",
+      branches: "Ramas", all: "Todas",
+      builds: "Builds · conjuntos preparados", clear: "Limpiar todo",
+      hint: "Elige una build para resaltar lo que combina. Pulsa una habilidad o herramienta para abrir su ficha. Esc cierra la ficha.",
+      empty: "Selecciona una habilidad o una herramienta para abrir su ficha.",
+      skillsW: "habilidades", toolsW: "herramientas", rankW: "Rango",
+      skill: "Habilidad", tool: "Herramienta", branch: "Rama", trunk: "Rama troncal",
+      what: "Qué aporta", how: "Cómo lo aplico", when: "Cuándo conviene", whenBuild: "Cuándo combinarlas",
+      branchTools: "Herramientas de la rama", branchSkills: "Habilidades de la rama",
+      inBuilds: "Aparece en estas builds", close: "Cerrar ficha", inspector: "Ficha de detalle",
+      pickedSkills: "Habilidades", pickedTools: "Herramientas", noDoc: "No documentado",
+      buildOn: (n, s, t) => `Build «${n}» activada: ${s} habilidades y ${t} herramientas resaltadas.`,
+      buildOff: "Build desactivada.", cleared: "Filtros, build y ficha limpiados.",
+      filter: (n) => `Filtro de rama: ${n}.`, opened: (n) => `Ficha abierta: ${n}.`, closed: "Ficha cerrada.",
+    },
+    en: {
+      title: "Skill grimoire",
+      sub: "Design as the trunk branch; AI, programming and art as combinable branches.",
+      branches: "Branches", all: "All",
+      builds: "Builds · prepared loadouts", clear: "Clear all",
+      hint: "Pick a build to highlight what it combines. Select a skill or tool to open its sheet. Esc closes the sheet.",
+      empty: "Select a skill or a tool to open its sheet.",
+      skillsW: "skills", toolsW: "tools", rankW: "Rank",
+      skill: "Skill", tool: "Tool", branch: "Branch", trunk: "Trunk branch",
+      what: "What it brings", how: "How I apply it", when: "When to use it", whenBuild: "When to combine them",
+      branchTools: "Branch tools", branchSkills: "Branch skills",
+      inBuilds: "Appears in these builds", close: "Close sheet", inspector: "Detail sheet",
+      pickedSkills: "Skills", pickedTools: "Tools", noDoc: "Not documented",
+      buildOn: (n, s, t) => `Build “${n}” on: ${s} skills and ${t} tools highlighted.`,
+      buildOff: "Build off.", cleared: "Filters, build and sheet cleared.",
+      filter: (n) => `Branch filter: ${n}.`, opened: (n) => `Sheet opened: ${n}.`, closed: "Sheet closed.",
+    },
+  },
+  ranks: [
+    ["", "Novato", "Aprendiz", "Competente", "Avanzado", "Maestría"],
+    ["", "Novice", "Apprentice", "Competent", "Advanced", "Mastery"],
+  ],
+  branches: [
+    { id: "design", main: true, color: "#e0a63a", icon: "design",
+      name: ["Diseño y prototipado", "Design and prototyping"],
+      cls: ["Rama troncal · Maestro de mazmorra", "Trunk branch · Dungeon Master"],
+      text: ["Me gusta pensar en las reglas como el idioma del juego: tienen que ser claras, pero también dejar espacio para que el jugador las interprete y se sorprenda.",
+             "I like to think of rules as the language of a game: they have to be clear, while still leaving room for the player to interpret them and be surprised."] },
+    { id: "ai", color: "#a98bff", icon: "ai",
+      name: ["Inteligencia artificial", "Artificial intelligence"],
+      cls: ["Rama complementaria · Hechicero", "Supporting branch · Sorcerer"],
+      text: ["Estoy aprendiendo a usar la IA como una herramienta de exploración, no como un sustituto de las decisiones.",
+             "I am learning to use AI as a tool for exploration, not as a substitute for decision-making."] },
+    { id: "code", color: "#ee6a3c", icon: "code",
+      name: ["Programación", "Programming"],
+      cls: ["Rama complementaria · Artífice", "Supporting branch · Artificer"],
+      text: ["Programo lo suficiente para que una idea deje de ser una explicación y se convierta en algo que podamos jugar.",
+             "I code enough for an idea to stop being an explanation and become something we can play."] },
+    { id: "art", color: "#3fae8a", icon: "art",
+      name: ["Arte", "Art"],
+      cls: ["Rama complementaria · Cartógrafo", "Supporting branch · Cartographer"],
+      text: ["El arte me ayuda a pensar con claridad y a que una idea empiece a tener una identidad propia.",
+             "Art helps me think clearly and gives an idea the beginnings of its own identity."] },
+  ],
+  tools: [
+    ["unity", "design", "Unity", SK_IMG + "unity-logo.png"],
+    ["unreal", "design", "Unreal", SK_IMG + "Unreal.png"],
+    ["construct", "design", "Construct", SK_IMG + "construct-logo-DF244B4ECA-seeklogo.com.png"],
+    ["figma", "design", "Figma", SK_IMG + "Figma-logo.svg.png"],
+    ["miro", "design", "Miro", SK_IMG + "Miro.png"],
+    ["notion", "design", "Notion", SK_IMG + "Notion-logo.svg.png"],
+    ["copilot", "ai", "Copilot", SK_IMG + "IAs/microsoft-copilot.png"],
+    ["chatgpt", "ai", "ChatGPT", SK_IMG + "IAs/chatgpt-logo-png_seeklogo-465219.png"],
+    ["claude", "ai", "Claude", SK_IMG + "IAs/claude-logo-png_seeklogo-554534.png"],
+    ["gemini", "ai", "Gemini", SK_IMG + "IAs/Gemini-icon.png"],
+    ["csharp", "code", "C#", SK_IMG + "Programación/c sharp.png"],
+    ["blueprint", "code", "Unreal Blueprint", SK_IMG + "Programación/Unreal blueprint.png"],
+    ["html", "code", "HTML", SK_IMG + "Programación/Html.png"],
+    ["css", "code", "CSS", SK_IMG + "Programación/Css.png"],
+    ["js", "code", "JavaScript", SK_IMG + "Programación/Js.png"],
+    ["aseprite", "art", "Aseprite", SK_IMG + "Dibujo/Logo_Aseprite.svg.png"],
+    ["photoshop", "art", "Photoshop", SK_IMG + "Dibujo/Adobe_Photoshop_CC_icon.svg.png"],
+    ["illustrator", "art", "Illustrator", SK_IMG + "Dibujo/Adobe_Illustrator_CC_icon.svg.png"],
+  ].map(([id, branch, name, img]) => ({ id, branch, name, img })),
+  skills: [
+    skS("narrative", "design", 5, ["Diseño de narrativa", "Narrative design"],
+      ["Creo y estructuro historia, personajes, universo y diálogos integrados con las mecánicas y la experiencia del jugador.", "I create and structure story, characters, world and dialogue, integrated with the mechanics and the player experience."],
+      ["En Bugged Out estructuré los interrogatorios como un árbol de decisiones: cada respuesta cambia la presión sobre el sospechoso.", "In Bugged Out I structured interrogations as a decision tree: each answer shifts the pressure on the suspect."],
+      ["Cuando las decisiones del jugador deben tener consecuencias o el mundo tiene que explicar las reglas.", "When player choices must carry consequences or the world has to explain the rules."]),
+    skS("level", "design", 5, ["Level design", "Level design"],
+      ["Diseño espacios jugables, recorridos, retos, objetivos y ritmo para un nivel equilibrado y atractivo.", "I design playable spaces, routes, challenges, objectives and pacing for a balanced, engaging level."],
+      ["Dibujo el recorrido en un mapa cuadriculado, marco dónde empieza, descansa y se pone a prueba el jugador, y lo valido con un greybox.", "I sketch the route on a grid map, mark where the player starts, rests and is tested, and validate it with a greybox."],
+      ["Al enseñar una mecánica nueva o al dosificar tensión y descanso.", "When teaching a new mechanic or pacing tension and rest."]),
+    skS("systems", "design", 5, ["Diseño de sistemas", "Systems design"],
+      ["Diseño reglas, mecánicas, progresión y recursos, y cómo se relacionan entre sí.", "I design rules, mechanics, progression and resources, and how they relate to each other."],
+      ["Defino variables, estados y recursos en un esquema y compruebo la progresión con un prototipo antes de tocar el arte.", "I define variables, states and resources in a diagram and check progression with a prototype before touching art."],
+      ["Cuando varias mecánicas deben equilibrarse o hay progresión y recursos de por medio.", "When several mechanics must be balanced or progression and resources are involved."]),
+    skS("ux", "design", 5, ["UX/UI", "UX/UI"],
+      ["Diseño y optimizo la interacción para que interfaces, sistemas y mecánicas sean claras, intuitivas y accesibles.", "I design and optimise interaction so interfaces, systems and mechanics are clear, intuitive and accessible."],
+      ["Diseño flujos de interfaz en Figma y los pruebo con alguien nuevo para ver en qué punto duda.", "I design interface flows in Figma and test them with someone new to see where they hesitate."],
+      ["Cuando el jugador se pierde, no lee la información clave o hay que comunicar un sistema sin tutoriales largos.", "When the player gets lost, misses key information or a system must be communicated without long tutorials."]),
+    skS("proto", "design", 5, ["Prototipado y testeo", "Prototyping and testing"],
+      ["Creo prototipos para validar mecánicas, sistemas e ideas, detectando problemas antes de la implementación final.", "I build prototypes to validate mechanics, systems and ideas, spotting problems before final implementation."],
+      ["Monto un greybox con las reglas mínimas en Unity o Unreal, lo hago probar y ajusto un valor cada vez.", "I build a greybox with the minimum rules in Unity or Unreal, get it tested and adjust one value at a time."],
+      ["Al empezar una idea o ante una decisión discutible: probar antes que debatir.", "When starting an idea or facing a debatable decision: test before debating."]),
+    skS("docs", "design", 4, ["Documentación", "Documentation"],
+      ["Estructuro y mantengo la documentación de mecánicas, sistemas, niveles y procesos para facilitar la comunicación del equipo.", "I structure and maintain documentation of mechanics, systems, levels and processes to support team communication."],
+      ["Mantengo el GDD y los esquemas de sistemas para que programación y arte trabajen sobre la misma idea.", "I maintain the GDD and system diagrams so programming and art work from the same idea."],
+      ["En equipos multidisciplinares o cuando una decisión debe sobrevivir al paso del tiempo.", "In multidisciplinary teams or when a decision has to outlast the moment."]),
+    skS("gamif", "design", 4, ["Gamificación", "Gamification"],
+      ["Aplico principios y mecánicas de juego a experiencias interactivas para fomentar participación, motivación y logro de objetivos.", "I apply game design principles and mechanics to interactive experiences to encourage participation, motivation and goal achievement."],
+      ["Aplico objetivos, recompensas y progresión a experiencias que no son un juego, como los retos de un escape room.", "I apply goals, rewards and progression to experiences that are not games, such as escape room challenges."],
+      ["Cuando el objetivo es motivar o guiar a las personas fuera de un videojuego.", "When the goal is to motivate or guide people outside a video game."]),
+    skS("ai-fund", "ai", 3, ["Fundamentos de IA y ML", "AI and ML fundamentals"],
+      ["Comprendo y aplico conceptos básicos de Inteligencia Artificial y Machine Learning en procesos creativos.", "I understand and apply core Artificial Intelligence and Machine Learning concepts in creative processes."],
+      ["Repaso con el equipo qué es una herramienta de IA y qué no antes de incorporarla a una fase del proceso.", "I review with the team what an AI tool is and is not before bringing it into a stage of the process."],
+      ["Antes de introducir IA en un proyecto, para fijar expectativas y límites.", "Before bringing AI into a project, to set expectations and limits."]),
+    skS("prompting", "ai", 4, ["Prompting", "Prompting"],
+      ["Diseño y optimizo prompts para obtener resultados precisos y adaptados a cada necesidad creativa.", "I design and optimise prompts to get accurate results adapted to each creative need."],
+      ["Escribo prompts con contexto, formato y criterios de revisión para obtener resultados utilizables a la primera.", "I write prompts with context, format and review criteria to get usable results on the first try."],
+      ["Cuando una respuesta genérica no sirve y necesitas resultados repetibles.", "When a generic answer is not enough and you need repeatable results."]),
+    skS("ai-soft", "ai", 3, ["Herramientas de IA", "AI tools"],
+      ["Uso herramientas de IA para generar contenido, automatizar y apoyar procesos creativos.", "I use AI tools to generate content, automate tasks and support creative processes."],
+      ["Uso IA generativa para explorar variaciones y automatizar tareas repetitivas, siempre revisando el resultado.", "I use generative AI to explore variations and automate repetitive tasks, always reviewing the output."],
+      ["En ideación y tareas repetitivas, nunca para decidir por mí.", "In ideation and repetitive tasks, never to decide for me."]),
+    skS("ai-data", "ai", 3, ["Análisis de datos con IA", "Data analysis with AI"],
+      ["Aplico IA al análisis, interpretación y explotación de datos.", "I apply AI to the analysis, interpretation and use of data."],
+      ["Clasifico y resumo resultados de playtests con IA y contrasto los patrones con lo que observé en directo.", "I classify and summarise playtest results with AI and cross-check the patterns with what I saw live."],
+      ["Cuando hay mucho feedback cualitativo que ordenar con rapidez.", "When there is a lot of qualitative feedback to sort quickly."]),
+    skS("ai-opt", "ai", 2, ["Selección de herramientas", "Tool selection"],
+      ["Identifico, selecciono y aplico herramientas de IA según las necesidades de cada proyecto.", "I identify, select and apply AI tools according to each project's needs."],
+      ["Comparo herramientas según la necesidad del proyecto y elijo la que encaja, no la más de moda.", "I compare tools against a project's needs and pick the one that fits, not the trendiest."],
+      ["Al montar un flujo de trabajo o cuando una herramienta nueva promete resolverlo todo.", "When setting up a workflow or when a new tool promises to solve everything."]),
+    skS("csharp", "code", 4, ["C# (Unity)", "C# (Unity)"],
+      ["Programo mecánicas, sistemas e interacciones en Unity con C#.", "I program mechanics, systems and interactions in Unity with C#."],
+      ["Convierto una regla del GDD en algo jugable programando mecánicas y sistemas en Unity.", "I turn a GDD rule into something playable by programming mechanics and systems in Unity."],
+      ["Cuando una regla ya definida necesita comprobarse jugando.", "When an already defined rule needs to be checked by playing."]),
+    skS("blueprint", "code", 3, ["Blueprints (Unreal)", "Blueprints (Unreal)"],
+      ["Creo mecánicas y sistemas para videojuegos con Blueprints en Unreal Engine.", "I create game mechanics and systems with Blueprints in Unreal Engine."],
+      ["En Hotel Alighieri implementé con Blueprints la lógica de puzles y eventos de terror.", "In Hotel Alighieri I implemented puzzle and horror event logic with Blueprints."],
+      ["Para prototipar lógica de puzles y eventos con rapidez en Unreal.", "To prototype puzzle and event logic quickly in Unreal."]),
+    skS("web", "code", 3, ["HTML, CSS y JS", "HTML, CSS and JS"],
+      ["Creo páginas web con HTML, CSS y JavaScript, trabajando diseño y funcionalidad.", "I build websites with HTML, CSS and JavaScript, working on both design and functionality."],
+      ["Este mismo portfolio está hecho con HTML, CSS y JavaScript: diseño y funcionalidad a la vez.", "This portfolio is built with HTML, CSS and JavaScript: design and functionality together."],
+      ["Para portfolios, herramientas web y prototipos de interfaz.", "For portfolios, web tools and interface prototypes."]),
+    skS("cpp", "code", 1, ["C++ (aprendiendo)", "C++ (learning)"],
+      ["Estoy aprendiendo C++ para ampliar mi base de programación.", "I am learning C++ to widen my programming foundation."],
+      ["Ejercicios pequeños para entender mejor cómo funciona un motor por dentro.", "Small exercises to better understand how an engine works inside."],
+      ["En aprendizaje; aún sin proyectos documentados.", "In progress; no documented projects yet."]),
+    skS("pixel", "art", 4, ["Pixel art", "Pixel art"],
+      ["Creo sprites, objetos y pequeños elementos visuales en pixel art para videojuegos.", "I create sprites, objects and small visual elements in pixel art for video games."],
+      ["Hago sprites y pequeños objetos en Aseprite para dar identidad a un prototipo desde el primer día.", "I make sprites and small objects in Aseprite to give a prototype an identity from day one."],
+      ["Cuando un prototipo necesita identidad visual rápida y barata.", "When a prototype needs a quick, cheap visual identity."]),
+    skS("sketch", "art", 3, ["Bocetado", "Sketching"],
+      ["Uso bocetos sencillos para representar y desarrollar ideas antes de llevarlas a una versión más elaborada.", "I use simple sketches to represent and develop ideas before turning them into a more polished version."],
+      ["Bocetos rápidos a lápiz para discutir una idea antes de llevarla a una versión limpia.", "Quick pencil sketches to discuss an idea before taking it to a clean version."],
+      ["Al explorar ideas o alinear al equipo antes de producir.", "When exploring ideas or aligning the team before producing."]),
+    skS("maps", "art", 3, ["Diseño de mapas", "Map design"],
+      ["Creo mapas y niveles cuadriculados organizando espacios, recorridos y elementos del escenario.", "I create grid-based maps and levels, organising spaces, routes and set elements."],
+      ["Diseño mapas y niveles cuadriculados para organizar espacios, recorridos y elementos del escenario.", "I design grid-based maps and levels to organise spaces, routes and set elements."],
+      ["Al planificar un nivel antes de construirlo en el motor.", "When planning a level before building it in the engine."]),
+    skS("visdoc", "art", 3, ["Documentación visual", "Visual documentation"],
+      ["Uso dibujos y esquemas para explicar mecánicas, diseños y conceptos de forma visual.", "I use drawings and diagrams to explain mechanics, designs and concepts visually."],
+      ["Dibujo esquemas y diagramas para explicar una mecánica al equipo sin escribir un párrafo.", "I draw diagrams to explain a mechanic to the team without writing a paragraph."],
+      ["Cuando un texto largo no comunica una mecánica con claridad.", "When a long text does not communicate a mechanic clearly."]),
+  ],
+  builds: [
+    skB("prototype", "⚡", ["Prototipo jugable en horas", "Playable prototype in hours"],
+      ["Empiezo por las reglas mínimas y un greybox para probar el game feel en pantalla antes de invertir tiempo en arte final.", "I start with the minimum rules and a greybox to test game feel on screen before investing time in final art."],
+      ["Defino las variables en un esquema, programo el greybox en Unity o Unreal, lo pruebo y ajusto un valor cada vez.", "I define the variables in a diagram, program the greybox in Unity or Unreal, test it and adjust one value at a time."],
+      ["Al validar una mecánica nueva con poco tiempo o cuando el equipo discute una idea.", "When validating a new mechanic on a short timeline or when the team debates an idea."],
+      ["systems", "proto", "csharp", "blueprint"], ["unity", "unreal", "csharp", "blueprint"]),
+    skB("narrative", "📖", ["Narrativa interactiva y atmósfera", "Interactive narrative and atmosphere"],
+      ["Conecto estructura de decisiones, tensión espacial y dirección visual para que el escenario comunique tanto como el texto.", "I connect decision structures, spatial tension and visual direction so the setting communicates as much as the text."],
+      ["Escribo el árbol de decisiones, planifico el recorrido en un mapa y bocetoyo o hago sprites que refuercen el tono.", "I write the decision tree, plan the route on a map and sketch or make sprites that reinforce the tone."],
+      ["En aventuras narrativas o proyectos donde la atmósfera y la historia son el núcleo.", "In narrative adventures or projects where atmosphere and story are the core."],
+      ["narrative", "level", "pixel", "sketch"], ["figma", "aseprite", "photoshop"]),
+    skB("research", "🔍", ["Diseño basado en datos e investigación", "Data-informed design and research"],
+      ["Cruzo observación directa en playtests con prototipos de interfaz y apoyo de IA para eliminar fricciones sin perder profundidad.", "I combine direct playtest observation with interface prototypes and AI support to remove friction without losing depth."],
+      ["Prototipo la interfaz en Figma, observo la prueba, clasifico el feedback con IA y contrasto con lo que vi en directo.", "I prototype the interface in Figma, observe the test, classify the feedback with AI and cross-check with what I saw live."],
+      ["Tras un playtest con mucho feedback o al pulir una interfaz.", "After a playtest with a lot of feedback or when polishing an interface."],
+      ["ux", "proto", "ai-fund", "ai-data"], ["figma", "chatgpt", "gemini"]),
+    skB("physical", "🎲", ["Experiencia física / Escape room", "Physical experience / Escape room"],
+      ["Diseño cadenas de retos y pistas donde el espacio guía al jugador sin necesidad de tutoriales.", "I design chains of challenges and clues where space guides players without tutorials."],
+      ["Planteo el recorrido en un esquema, pruebo con grupos reales, observo dónde buscan y recoloco las pistas.", "I lay out the route in a diagram, test with real groups, watch where they search and reposition the clues."],
+      ["En experiencias presenciales o cuando las pistas deben ser parte del propio espacio.", "In in-person experiences or when clues must be part of the space itself."],
+      ["narrative", "level", "proto", "docs"], ["miro", "notion"]),
+  ],
+};
+
+const SK_MAP = {
+  skill: new Map(SK.skills.map((item) => [item.id, item])),
+  tool: new Map(SK.tools.map((item) => [item.id, item])),
+  branch: new Map(SK.branches.map((item) => [item.id, item])),
+};
+const skSel = { branch: "all", build: "", pick: null, bound: false };
+const skU = () => SK.ui[language === "en" ? "en" : "es"];
+const skBuild = () => SK.builds.find((item) => item.id === skSel.build) || null;
+const skPips = (n) => `<span class="sk-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+const skChip = (attr, id, label) => `<button type="button" class="sk-chip" ${attr}="${id}">${label}</button>`;
+const skBranchOfPick = (pick) => (pick.type === "skill" ? SK_MAP.skill.get(pick.id).branch : SK_MAP.tool.get(pick.id).branch);
+
+function skFixImages(scope) {
+  scope.querySelectorAll("img[data-sk-img]").forEach((img) => {
+    const fallback = () => {
+      const mark = document.createElement("span");
+      mark.className = "sk-initials";
+      mark.textContent = (img.dataset.skImg || "").replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
+      img.replaceWith(mark);
+    };
+    img.addEventListener("error", fallback, { once: true });
+    if (img.complete && !img.naturalWidth) fallback();
+  });
+}
+
+function skInspectorHtml(U) {
+  const pick = skSel.pick;
+  if (!pick) return `<p class="sk-empty">${U.empty}</p>`;
+  const buildsOf = (type, id) => SK.builds.filter((item) => (type === "skill" ? item.skills : item.tools).includes(id));
+  const buildChips = (list) => (list.length
+    ? `<h4>${U.inBuilds}</h4><div class="sk-chips">${list.map((item) => skChip("data-pick-build", item.id, `${item.icon} ${skT(item.name)}`)).join("")}</div>`
+    : "");
+  if (pick.type === "skill") {
+    const skill = SK_MAP.skill.get(pick.id);
+    const branch = SK_MAP.branch.get(skill.branch);
+    const tools = SK.tools.filter((tool) => tool.branch === skill.branch);
+    return `
+      <p class="sk-i-kind">${U.skill} · ${skT(branch.name)}${branch.main ? ` · ${U.trunk}` : ""}</p>
+      <h3 class="sk-i-title" tabindex="-1">${skT(skill.name)}</h3>
+      <p class="sk-i-rank">${skPips(skill.level)}<span>${U.rankW} ${skill.level}/5 · ${SK.ranks[language === "en" ? 1 : 0][skill.level]}</span></p>
+      <h4>${U.what}</h4><p>${skT(skill.what)}</p>
+      <h4>${U.how}</h4><p>${skT(skill.how)}</p>
+      <h4>${U.when}</h4><p>${skT(skill.when)}</p>
+      <h4>${U.branchTools}</h4><div class="sk-chips">${tools.map((tool) => skChip("data-pick-tool", tool.id, tool.name)).join("")}</div>
+      ${buildChips(buildsOf("skill", skill.id))}`;
+  }
+  const tool = SK_MAP.tool.get(pick.id);
+  const branch = SK_MAP.branch.get(tool.branch);
+  const related = SK.skills.filter((skill) => skill.branch === tool.branch);
+  return `
+    <p class="sk-i-kind">${U.tool} · ${skT(branch.name)}</p>
+    <div class="sk-i-tool"><span class="sk-i-logo"><img src="${tool.img}" alt="" data-sk-img="${tool.name}"></span><h3 class="sk-i-title" tabindex="-1">${tool.name}</h3></div>
+    <h4>${U.branch}</h4><p>${skT(branch.name)} — ${skT(branch.text)}</p>
+    <h4>${U.branchSkills}</h4><div class="sk-chips">${related.map((skill) => skChip("data-pick-skill", skill.id, skT(skill.name))).join("")}</div>
+    ${buildChips(buildsOf("tool", tool.id))}`;
+}
+
+function skPaint(root) {
+  const U = skU();
+  const build = skBuild();
+  const pick = skSel.pick;
+
+  root.querySelectorAll(".sk-filter").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.branch === skSel.branch)));
+  root.querySelectorAll(".sk-branch").forEach((el) => { el.hidden = skSel.branch !== "all" && el.dataset.branch !== skSel.branch; });
+  root.querySelectorAll(".sk-build").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.build === skSel.build)));
+  root.querySelectorAll("[data-skill], [data-tool]").forEach((el) => {
+    const isSkill = el.dataset.skill != null;
+    const id = isSkill ? el.dataset.skill : el.dataset.tool;
+    const inBuild = Boolean(build) && (isSkill ? build.skills : build.tools).includes(id);
+    el.classList.toggle("is-in-build", inBuild);
+    el.classList.toggle("is-dimmed", Boolean(build) && !inBuild);
+    el.setAttribute("aria-pressed", String(Boolean(pick) && pick.type === (isSkill ? "skill" : "tool") && pick.id === id));
+  });
+
+  const panel = root.querySelector(".sk-build-panel");
+  if (!build) {
+    panel.hidden = true;
+    panel.innerHTML = "";
+  } else {
+    panel.hidden = false;
+    panel.innerHTML = `
+      <h3>${build.icon} ${skT(build.name)}</h3>
+      <p>${skT(build.what)}</p>
+      <dl>
+        <div><dt>${U.how}</dt><dd>${skT(build.how)}</dd></div>
+        <div><dt>${U.whenBuild}</dt><dd>${skT(build.when)}</dd></div>
+      </dl>
+      <p class="sk-panel-label">${U.pickedSkills}</p>
+      <div class="sk-chips">${build.skills.map((id) => skChip("data-pick-skill", id, skT(SK_MAP.skill.get(id).name))).join("")}</div>
+      <p class="sk-panel-label">${U.pickedTools}</p>
+      <div class="sk-chips">${build.tools.map((id) => skChip("data-pick-tool", id, SK_MAP.tool.get(id).name)).join("")}</div>`;
+  }
+
+  const inspector = root.querySelector(".sk-inspector");
+  const body = inspector.querySelector(".sk-i-body");
+  body.innerHTML = skInspectorHtml(U);
+  skFixImages(body);
+  const color = pick ? SK_MAP.branch.get(skBranchOfPick(pick)).color : "#d9a441";
+  inspector.style.setProperty("--c", color);
+  inspector.classList.toggle("is-open", Boolean(pick));
+  root.classList.toggle("is-sheet", Boolean(pick));
+
+  root.querySelector(".sk-clear").disabled = !build && !pick && skSel.branch === "all";
+}
+
+function skBind(root) {
+  const status = root.querySelector(".sk-status");
+  const say = (message) => {
+    status.textContent = "";
+    window.setTimeout(() => { status.textContent = message; }, 30);
+  };
+  const focusSheet = () => root.querySelector(".sk-i-title, .sk-empty")?.focus({ preventScroll: true });
+  const pickName = (pick) => (pick.type === "skill" ? skT(SK_MAP.skill.get(pick.id).name) : SK_MAP.tool.get(pick.id).name);
+
+  const setBuild = (id, force) => {
+    skSel.build = !force && skSel.build === id ? "" : id;
+    const build = skBuild();
+    if (build) {
+      window.pmmGame?.claim?.("skills:build:" + build.id, 1);
+      say(skU().buildOn(skT(build.name), build.skills.length, build.tools.length));
+    } else say(skU().buildOff);
+    skPaint(root);
+  };
+  const setPick = (type, id, force) => {
+    const same = skSel.pick && skSel.pick.type === type && skSel.pick.id === id;
+    skSel.pick = same && !force ? null : { type, id };
+    if (skSel.pick) {
+      const branch = skBranchOfPick(skSel.pick);
+      if (skSel.branch !== "all" && skSel.branch !== branch) skSel.branch = "all";
+      window.pmmGame?.claim?.("skills:inspect", 1);
+      say(skU().opened(pickName(skSel.pick)));
+    } else say(skU().closed);
+    skPaint(root);
+  };
+
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || !root.contains(button)) return;
+    const d = button.dataset;
+    if (d.branch) {
+      skSel.branch = d.branch;
+      if (skSel.pick && d.branch !== "all" && skBranchOfPick(skSel.pick) !== d.branch) skSel.pick = null;
+      skPaint(root);
+      say(skU().filter(d.branch === "all" ? skU().all : skT(SK_MAP.branch.get(d.branch).name)));
+    } else if (d.build) setBuild(d.build, false);
+    else if (button.classList.contains("sk-clear")) {
+      skSel.branch = "all"; skSel.build = ""; skSel.pick = null;
+      skPaint(root);
+      say(skU().cleared);
+    } else if (button.classList.contains("sk-close")) {
+      const last = skSel.pick;
+      skSel.pick = null;
+      skPaint(root);
+      say(skU().closed);
+      if (last) root.querySelector(last.type === "skill" ? `[data-skill="${last.id}"]` : `[data-tool="${last.id}"]`)?.focus();
+    } else if (d.skill) setPick("skill", d.skill, false);
+    else if (d.tool) setPick("tool", d.tool, false);
+    else if (d.pickSkill) { setPick("skill", d.pickSkill, true); focusSheet(); }
+    else if (d.pickTool) { setPick("tool", d.pickTool, true); focusSheet(); }
+    else if (d.pickBuild) { setBuild(d.pickBuild, true); focusSheet(); }
+  });
+
+  if (!skSel.bound) {
+    skSel.bound = true;
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !skSel.pick) return;
+      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
+      const live = document.querySelector("#skills-list .sk");
+      if (!live || !live.contains(document.activeElement)) return;
+      const last = skSel.pick;
+      skSel.pick = null;
+      skPaint(live);
+      live.querySelector(last.type === "skill" ? `[data-skill="${last.id}"]` : `[data-tool="${last.id}"]`)?.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!window.matchMedia("(max-width: 900px)").matches || !skSel.pick) return;
+      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
+      const live = document.querySelector("#skills-list .sk");
+      const inspector = live?.querySelector(".sk-inspector.is-open");
+      if (!live || !inspector || inspector.contains(event.target)) return;
+      if (event.target.closest?.("#skills-list .sk [data-skill], #skills-list .sk [data-tool]")) return;
+      skSel.pick = null;
+      skPaint(live);
+      const liveStatus = live.querySelector(".sk-status");
+      if (liveStatus) {
+        liveStatus.textContent = "";
+        window.setTimeout(() => { if (liveStatus.isConnected) liveStatus.textContent = skU().closed; }, 30);
+      }
+    });
+  }
+}
+
+function renderSkills() {
+  const target = $("#skills-list");
+  if (!target) return;
+  const U = skU();
+
+  const filters = [["all", U.all], ...SK.branches.map((b) => [b.id, skT(b.name)])]
+    .map(([id, label]) => `<button type="button" class="sk-filter" data-branch="${id}" aria-pressed="false">${label}</button>`).join("");
+
+  const builds = SK.builds.map((b) => `
+    <button type="button" class="sk-build" data-build="${b.id}" aria-pressed="false">
+      <span class="sk-build-ico" aria-hidden="true">${b.icon}</span>
+      <span class="sk-build-name">${skT(b.name)}</span>
+      <span class="sk-build-meta">${b.skills.length} ${U.skillsW} · ${b.tools.length} ${U.toolsW}</span>
+    </button>`).join("");
+
+  const branches = SK.branches.map((b) => {
+    const skills = SK.skills.filter((s) => s.branch === b.id).map((s) => `
+      <li><button type="button" class="sk-skill" data-skill="${s.id}" aria-pressed="false">
+        <span class="sk-skill-name">${skT(s.name)}</span>
+        <span class="sk-skill-rank"><b>${U.rankW} ${s.level}</b>${skPips(s.level)}</span>
+      </button></li>`).join("");
+    const tools = SK.tools.filter((t) => t.branch === b.id).map((t) => `
+      <li><button type="button" class="sk-tool" data-tool="${t.id}" aria-pressed="false" aria-label="${t.name}">
+        <img src="${t.img}" alt="" data-sk-img="${t.name}"><span class="sk-tool-name">${t.name}</span>
+      </button></li>`).join("");
+    return `
+      <article class="sk-branch${b.main ? " is-main" : ""}" data-branch="${b.id}" style="--c:${b.color}">
+        <header class="sk-branch-head">
+          <span class="sk-ico">${SK_ICONS[b.icon]}</span>
+          <div><p class="sk-tag">${skT(b.cls)}</p><h3>${skT(b.name)}</h3></div>
+          <span class="sk-count">${SK.skills.filter((s) => s.branch === b.id).length} ${U.skillsW}</span>
+        </header>
+        <p class="sk-branch-text">${skT(b.text)}</p>
+        <ul class="sk-skills">${skills}</ul>
+        <div class="sk-tools-wrap"><p class="sk-panel-label">${U.branchTools}</p><ul class="sk-tools">${tools}</ul></div>
+      </article>`;
+  }).join("");
+
+  target.innerHTML = `
+    <div class="sk">
+      <div class="sk-hud">
+        <div><b>${U.title}</b><span>${U.sub}</span></div>
+        <button type="button" class="sk-clear">${U.clear}</button>
+      </div>
+      <div class="sk-controls">
+        <div class="sk-row" role="group" aria-label="${U.branches}"><span class="sk-label">${U.branches}</span><div class="sk-filters">${filters}</div></div>
+        <div class="sk-row" role="group" aria-label="${U.builds}"><span class="sk-label">${U.builds}</span><div class="sk-builds">${builds}</div></div>
+        <div class="sk-build-panel" hidden></div>
+      </div>
+      <div class="sk-layout">
+        <div class="sk-branches">${branches}</div>
+        <aside class="sk-inspector" id="sk-inspector" aria-label="${U.inspector}">
+          <button type="button" class="sk-close" aria-label="${U.close}">×</button>
+          <div class="sk-i-body"></div>
+        </aside>
+      </div>
+      <p class="sk-hint">${U.hint}</p>
+      <p class="sk-status sr-only" role="status" aria-live="polite"></p>
+    </div>`;
+
+  const root = target.querySelector(".sk");
+  skFixImages(root);
+  skBind(root);
+  skPaint(root);
+}
+
+// Sustituye el renderizador antiguo antes de DOMContentLoaded.
+window.renderSkills = renderSkills;
+
+/* ==========================================================================
+   HABILIDADES (GX) · integración en script.js
+   La implementación sustituye window.renderSkills y conserva el cambio ES/EN.
+   ========================================================================== */
+(() => {
+  "use strict";
+
+  const IMG = "Imagenes/Habilidades/Aplicaciones/";
+
+  /* ---------- Textos de interfaz ---------- */
+  const UI = {
+    es: {
+      title: "Mapa de habilidades",
+      sub: "Diseño es mi rama principal. IA, programación y arte la complementan para que pueda probar, explicar y construir mis ideas.",
+      branches: "Ramas", skills: "habilidades", tools: "herramientas", branch: "rama", branchesW: "ramas",
+      main: "Rama principal", support: "Rama complementaria",
+      legend: "Nivel de dominio",
+      levels: ["", "Aprendiendo", "Básico", "Intermedio", "Avanzado", "Experto"],
+      avg: "Nivel medio",
+      skillsTitle: "Habilidades", toolsTitle: "Herramientas de la rama",
+      what: "Qué es", how: "Cómo la aplico", withTools: "Herramientas",
+      expand: "Expandir todo", collapse: "Contraer todo",
+      hint: "Pulsa una habilidad para ver el detalle. Usa las flechas ← → para cambiar de rama.",
+      usedIn: "Usada en",
+    },
+    en: {
+      title: "Skill map",
+      sub: "Design is my main branch. AI, programming and art complement it so I can test, explain and build my ideas.",
+      branches: "Branches", skills: "skills", tools: "tools", branch: "branch", branchesW: "branches",
+      main: "Core branch", support: "Supporting branch",
+      legend: "Mastery level",
+      levels: ["", "Learning", "Basic", "Intermediate", "Advanced", "Expert"],
+      avg: "Average level",
+      skillsTitle: "Skills", toolsTitle: "Branch tools",
+      what: "What it is", how: "How I apply it", withTools: "Tools",
+      expand: "Expand all", collapse: "Collapse all",
+      hint: "Tap a skill to see the details. Use the ← → arrow keys to switch branch.",
+      usedIn: "Used in",
+    },
+  };
+
+  /* ---------- Datos ----------
+     n: nombre · l: nivel 1-5 · d: qué es · h: cómo la aplico · t: herramientas (nombres de la rama) */
+  const BRANCHES = [
+    {
+      id: "design", color: "#e0a63a", main: true,
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2z"/><path d="M12 2.5v19M3.5 7.2l17 9.6M20.5 7.2l-17 9.6"/></svg>',
+      name: ["Diseño y prototipado", "Design and prototyping"],
+      text: [
+        "Mi base. Pienso las reglas como el idioma del juego: tienen que ser claras, pero dejar espacio para que el jugador las interprete y se sorprenda.",
+        "My foundation. I see rules as the language of the game: they must be clear, yet leave room for the player to interpret them and be surprised.",
+      ],
+      skills: [
+        { n: ["Diseño de narrativa", "Narrative design"], l: 5,
+          d: ["Crear y estructurar historia, personajes, universo y diálogos, integrándolos con las mecánicas y la experiencia del jugador.", "Creating and structuring story, characters, world and dialogue, woven into the mechanics and the player experience."],
+          h: ["Parto de la mecánica central y construyo la historia alrededor para que ambas se refuercen, no que compitan.", "I start from the core mechanic and build the story around it so both reinforce each other instead of competing."],
+          t: ["Notion", "Miro"] },
+        { n: ["Level design", "Level design"], l: 5,
+          d: ["Diseñar espacios jugables, recorridos, retos, objetivos y ritmo para una experiencia equilibrada y atractiva.", "Designing playable spaces, routes, challenges, goals and pacing for a balanced, engaging experience."],
+          h: ["Esbozo el recorrido, marco los picos de dificultad y de calma, y lo pruebo en graybox antes de pulir.", "I sketch the route, mark the peaks of challenge and calm, and test it in graybox before polishing."],
+          t: ["Unity", "Unreal", "Miro"] },
+        { n: ["Diseño de sistemas", "Systems design"], l: 5,
+          d: ["Definir reglas, mecánicas, progresión, recursos y las relaciones entre los sistemas que forman el juego.", "Defining rules, mechanics, progression, resources and how the systems of a game relate to each other."],
+          h: ["Modelo los bucles de juego, equilibro números en hojas y valido con prototipos jugables.", "I model the game loops, balance numbers in sheets and validate with playable prototypes."],
+          t: ["Notion", "Miro", "Construct"] },
+        { n: ["UX/UI", "UX/UI"], l: 5,
+          d: ["Diseñar y optimizar la experiencia de usuario para que interfaces, sistemas y mecánicas sean claros, intuitivos y accesibles.", "Designing and optimizing the user experience so interfaces, systems and mechanics are clear, intuitive and accessible."],
+          h: ["Hago wireframes y prototipos navegables, los pruebo con personas reales y simplifico lo que genera dudas.", "I build wireframes and clickable prototypes, test them with real people and simplify whatever causes doubt."],
+          t: ["Figma", "Miro"] },
+        { n: ["Prototipado y testeo", "Prototyping and testing"], l: 5,
+          d: ["Crear prototipos para validar mecánicas, sistemas e ideas, detectar problemas e iterar antes de la implementación final.", "Building prototypes to validate mechanics, systems and ideas, spot problems and iterate before final implementation."],
+          h: ["Prototipo lo mínimo para responder una pregunta concreta, observo cómo se juega y ajusto en ciclos cortos.", "I prototype the minimum needed to answer one specific question, watch how it is played and adjust in short cycles."],
+          t: ["Unity", "Unreal", "Construct", "Figma"] },
+        { n: ["Documentación", "Documentation"], l: 4,
+          d: ["Estructurar y mantener la documentación del proyecto: mecánicas, sistemas, niveles y procesos.", "Structuring and maintaining project documentation: mechanics, systems, levels and processes."],
+          h: ["Redacto GDD y esquemas vivos, cortos y fáciles de consultar para que todo el equipo vaya a una.", "I write living GDDs and diagrams, short and easy to consult, so the whole team stays aligned."],
+          t: ["Notion", "Miro"] },
+        { n: ["Gamificación", "Gamification"], l: 4,
+          d: ["Aplicar principios y mecánicas de diseño de juegos a experiencias que no son juegos para fomentar participación y motivación.", "Applying game design principles and mechanics to non-game experiences to foster participation and motivation."],
+          h: ["Identifico el objetivo real de la persona y diseño recompensas y progreso que lo apoyen sin forzarlo.", "I identify the person's real goal and design rewards and progress that support it without forcing it."],
+          t: ["Figma", "Notion"] },
+      ],
+      tools: [
+        ["Unity", IMG + "unity-logo.png"],
+        ["Unreal", IMG + "Unreal.png"],
+        ["Construct", IMG + "construct-logo-DF244B4ECA-seeklogo.com.png"],
+        ["Figma", IMG + "Figma-logo.svg.png"],
+        ["Miro", IMG + "Miro.png"],
+        ["Notion", IMG + "Notion-logo.svg.png"],
+      ],
+    },
+    {
+      id: "ai", color: "#a98bff",
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+      name: ["Inteligencia artificial", "Artificial intelligence"],
+      text: [
+        "La uso para explorar y automatizar, nunca para decidir por mí. Siempre reviso y adapto el resultado.",
+        "I use it to explore and automate, never to decide for me. I always review and adapt the output.",
+      ],
+      skills: [
+        { n: ["Fundamentos de IA y ML", "AI and ML fundamentals"], l: 3,
+          d: ["Conceptos base de inteligencia artificial y Machine Learning.", "Core concepts of artificial intelligence and Machine Learning."],
+          h: ["Los uso para entender qué puede y qué no puede hacer una herramienta antes de integrarla en un proceso.", "I use them to understand what a tool can and cannot do before integrating it into a process."],
+          t: ["ChatGPT", "Claude"] },
+        { n: ["Prompting", "Prompting"], l: 4,
+          d: ["Redactar instrucciones precisas para obtener resultados útiles a la primera.", "Writing precise instructions to get useful results first time."],
+          h: ["Doy contexto, formato esperado y ejemplos, e itero el prompt igual que itero un prototipo.", "I give context, expected format and examples, and iterate the prompt the way I iterate a prototype."],
+          t: ["ChatGPT", "Claude", "Gemini", "Copilot"] },
+        { n: ["Herramientas de IA", "AI tools"], l: 3,
+          d: ["Generar contenido y automatizar tareas repetitivas.", "Generating content and automating repetitive tasks."],
+          h: ["Las uso para borradores, ideas y tareas de apoyo; el criterio final y la revisión son siempre míos.", "I use them for drafts, ideas and support tasks; final judgement and review are always mine."],
+          t: ["Copilot", "ChatGPT", "Claude", "Gemini"] },
+        { n: ["Análisis de datos", "Data analysis"], l: 3,
+          d: ["Ordenar e interpretar feedback y datos de pruebas con ayuda de IA.", "Sorting and interpreting feedback and playtest data with AI support."],
+          h: ["Agrupo comentarios de testeo por temas y busco patrones, contrastándolos después con lo observado.", "I group playtest comments by theme and look for patterns, then check them against what I observed."],
+          t: ["ChatGPT", "Claude", "Gemini"] },
+        { n: ["Selección de herramientas", "Tool selection"], l: 2,
+          d: ["Elegir la herramienta que encaja con cada proyecto y necesidad.", "Choosing the tool that fits each project and need."],
+          h: ["Comparo opciones según el objetivo, el coste y lo que aportan al flujo de trabajo real.", "I compare options by goal, cost and what they add to the real workflow."],
+          t: ["Copilot", "ChatGPT", "Claude", "Gemini"] },
+      ],
+      tools: [
+        ["Copilot", IMG + "IAs/microsoft-copilot.png"],
+        ["ChatGPT", IMG + "IAs/chatgpt-logo-png_seeklogo-465219.png"],
+        ["Claude", IMG + "IAs/claude-logo-png_seeklogo-554534.png"],
+        ["Gemini", IMG + "IAs/Gemini-icon.png"],
+      ],
+    },
+    {
+      id: "code", color: "#ee6a3c",
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>',
+      name: ["Programación", "Programming"],
+      text: [
+        "Lo justo para que una idea se pueda jugar: prototipar mecánicas y comunicarme bien con el equipo técnico.",
+        "Just enough to make an idea playable: prototyping mechanics and communicating well with the technical team.",
+      ],
+      skills: [
+        { n: ["C# (Unity)", "C# (Unity)"], l: 4,
+          d: ["Programar mecánicas, sistemas e interacciones en Unity.", "Programming mechanics, systems and interactions in Unity."],
+          h: ["Implemento prototipos jugables de mecánicas y sistemas para probarlos cuanto antes.", "I implement playable prototypes of mechanics and systems to test them as early as possible."],
+          t: ["C#"] },
+        { n: ["Blueprints (Unreal)", "Blueprints (Unreal)"], l: 3,
+          d: ["Lógica de puzles, eventos e interacciones con scripting visual en Unreal Engine.", "Puzzle, event and interaction logic with visual scripting in Unreal Engine."],
+          h: ["Monto la lógica de un nivel o puzle sin escribir código para validar el diseño rápidamente.", "I wire up the logic of a level or puzzle without writing code to validate the design quickly."],
+          t: ["Unreal Blueprint"] },
+        { n: ["HTML, CSS y JS", "HTML, CSS and JS"], l: 3,
+          d: ["Crear páginas web con diseño y funcionalidad.", "Building web pages with design and functionality."],
+          h: ["Construyo mi portfolio y pequeñas herramientas interactivas, cuidando la accesibilidad y la claridad.", "I build my portfolio and small interactive tools, taking care of accessibility and clarity."],
+          t: ["HTML", "CSS", "JavaScript"] },
+        { n: ["C++ (aprendiendo)", "C++ (learning)"], l: 1,
+          d: ["Lenguaje base de Unreal Engine, en aprendizaje.", "Core language of Unreal Engine, currently learning."],
+          h: ["Lo estudio para ampliar mi base técnica y entender mejor cómo funciona un motor por dentro.", "I study it to widen my technical base and better understand how an engine works inside."],
+          t: [] },
+      ],
+      tools: [
+        ["C#", IMG + "Programación/c sharp.png"],
+        ["Unreal Blueprint", IMG + "Programación/Unreal blueprint.png"],
+        ["HTML", IMG + "Programación/Html.png"],
+        ["CSS", IMG + "Programación/Css.png"],
+        ["JavaScript", IMG + "Programación/Js.png"],
+      ],
+    },
+    {
+      id: "art", color: "#3fae8a",
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>',
+      name: ["Arte", "Art"],
+      text: [
+        "Me ayuda a pensar con claridad y a dar identidad propia a una idea, sin depender de nadie para enseñarla.",
+        "It helps me think clearly and give an idea its own identity, without depending on anyone to show it.",
+      ],
+      skills: [
+        { n: ["Pixel art", "Pixel art"], l: 4,
+          d: ["Crear sprites y pequeños elementos visuales con una paleta limitada.", "Creating sprites and small visual elements with a limited palette."],
+          h: ["Doy aspecto a prototipos con sprites propios para que la idea se entienda de un vistazo.", "I give prototypes a look with my own sprites so the idea is understood at a glance."],
+          t: ["Aseprite", "Photoshop"] },
+        { n: ["Bocetado", "Sketching"], l: 3,
+          d: ["Hacer bocetos rápidos para desarrollar y comunicar ideas.", "Making quick sketches to develop and communicate ideas."],
+          h: ["Dibujo antes de construir: personajes, pantallas y espacios en pocos trazos.", "I draw before building: characters, screens and spaces in a few strokes."],
+          t: ["Photoshop", "Illustrator"] },
+        { n: ["Diseño de mapas", "Map design"], l: 3,
+          d: ["Diseñar mapas y niveles sobre cuadrícula.", "Designing grid-based maps and levels."],
+          h: ["Planteo el flujo de un nivel en mapa antes de llevarlo al motor.", "I lay out a level's flow on a map before taking it to the engine."],
+          t: ["Aseprite", "Illustrator"] },
+        { n: ["Documentación visual", "Visual documentation"], l: 3,
+          d: ["Crear esquemas y dibujos que expliquen mecánicas y sistemas.", "Creating diagrams and drawings that explain mechanics and systems."],
+          h: ["Acompaño los documentos con esquemas claros para que se entiendan sin leer páginas.", "I accompany documents with clear diagrams so they can be understood without reading pages."],
+          t: ["Illustrator", "Photoshop"] },
+      ],
+      tools: [
+        ["Aseprite", IMG + "Dibujo/Logo_Aseprite.svg.png"],
+        ["Photoshop", IMG + "Dibujo/Adobe_Photoshop_CC_icon.svg.png"],
+        ["Illustrator", IMG + "Dibujo/Adobe_Illustrator_CC_icon.svg.png"],
+      ],
+    },
+  ];
+
+  /* ---------- Utilidades ---------- */
+  let active = 0;
+  const openSkills = new Set(); // claves "rama:índice" desplegadas
+
+  const lang = () => (typeof language !== "undefined" && language === "en" ? 1 : 0);
+  const tr = (a) => a[lang()];
+  const esc = (v) =>
+    String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const avg = (b) => b.skills.reduce((s, k) => s + k.l, 0) / b.skills.length;
+
+  const meter = (n) =>
+    `<span class="gx-meter" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+
+  function toolImg(branch, name) {
+    const found = branch.tools.find((t) => t[0] === name);
+    if (!found) return `<b class="gx-initials" aria-hidden="true">${esc(name.slice(0, 2).toUpperCase())}</b>`;
+    return `<img src="${esc(found[1])}" alt="" loading="lazy" data-gx-name="${esc(name)}">`;
+  }
+
+  function fixImages(scope) {
+    scope.querySelectorAll("img[data-gx-name]").forEach((img) => {
+      const fallback = () => {
+        const b = document.createElement("b");
+        b.className = "gx-initials";
+        b.setAttribute("aria-hidden", "true");
+        b.textContent = img.dataset.gxName.replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
+        img.replaceWith(b);
+      };
+      img.addEventListener("error", fallback, { once: true });
+      if (img.complete && !img.naturalWidth) fallback();
+    });
+  }
+
+  /* ---------- Plantillas ---------- */
+  function statsHTML(u) {
+    const totalSkills = BRANCHES.reduce((s, b) => s + b.skills.length, 0);
+    const totalTools = BRANCHES.reduce((s, b) => s + b.tools.length, 0);
+    const items = [
+      [BRANCHES.length, u.branchesW],
+      [totalSkills, u.skills],
+      [totalTools, u.tools],
+    ];
+    return items.map(([n, w]) => `<li><b>${n}</b><span>${w}</span></li>`).join("");
+  }
+
+  function tabsHTML(u) {
+    return BRANCHES.map((b, idx) => {
+      const on = idx === active;
+      return `
+        <button type="button" role="tab" class="gx-tab" id="gx-tab-${idx}" aria-controls="gx-panel"
+          aria-selected="${on}" tabindex="${on ? 0 : -1}" style="--c:${b.color}">
+          <span class="gx-tab-ico" aria-hidden="true">${b.icon}</span>
+          <span class="gx-tab-txt">
+            <span class="gx-tab-name">${esc(tr(b.name))}</span>
+            <span class="gx-tab-meta">${b.skills.length} ${u.skills} · ${b.tools.length} ${u.tools}</span>
+          </span>
+          ${b.main ? `<span class="gx-tab-star" title="${esc(u.main)}" aria-label="${esc(u.main)}">★</span>` : ""}
+        </button>`;
+    }).join("");
+  }
+
+  function skillHTML(b, s, idx, u) {
+    const key = `${b.id}:${idx}`;
+    const open = openSkills.has(key);
+    const levelName = u.levels[s.l];
+    const tools = s.t.length
+      ? `<div class="gx-detail-block"><h5>${u.withTools}</h5>
+           <ul class="gx-chips">${s.t.map((n) => `<li class="gx-chip">${toolImg(b, n)}<span>${esc(n)}</span></li>`).join("")}</ul>
+         </div>`
+      : "";
+    return `
+      <li class="gx-skill${open ? " is-open" : ""}" data-level="${s.l}">
+        <h4 class="gx-skill-h">
+          <button type="button" class="gx-skill-btn" id="gx-sb-${b.id}-${idx}" aria-expanded="${open}"
+            aria-controls="gx-sd-${b.id}-${idx}" data-key="${key}">
+            <span class="gx-skill-main">
+              <span class="gx-skill-name">${esc(tr(s.n))}</span>
+              <span class="gx-skill-short">${esc(tr(s.d))}</span>
+            </span>
+            <span class="gx-skill-level">
+              ${meter(s.l)}
+              <span class="gx-level-name">${esc(levelName)}</span>
+            </span>
+            <span class="gx-chev" aria-hidden="true"></span>
+          </button>
+        </h4>
+        <div class="gx-skill-detail" id="gx-sd-${b.id}-${idx}" role="region" aria-labelledby="gx-sb-${b.id}-${idx}"${open ? "" : " hidden"}>
+          <div class="gx-detail-block"><h5>${u.what}</h5><p>${esc(tr(s.d))}</p></div>
+          <div class="gx-detail-block"><h5>${u.how}</h5><p>${esc(tr(s.h))}</p></div>
+          ${tools}
+        </div>
+      </li>`;
+  }
+
+  function panelHTML(u) {
+    const b = BRANCHES[active];
+    const a = avg(b);
+    const best = u.levels[Math.round(a)];
+    const allOpen = b.skills.every((_, i) => openSkills.has(`${b.id}:${i}`));
+    return `
+      <aside class="gx-side">
+        <p class="gx-kind">${b.main ? u.main : u.support}</p>
+        <h3>${esc(tr(b.name))}</h3>
+        <p class="gx-text">${esc(tr(b.text))}</p>
+        <div class="gx-avg">
+          <span class="gx-avg-label">${u.avg}</span>
+          <span class="gx-avg-bar" role="img" aria-label="${a.toFixed(1)}/5"><i style="width:${(a / 5) * 100}%"></i></span>
+          <span class="gx-avg-val">${best} · ${a.toFixed(1)}/5</span>
+        </div>
+        <h4 class="gx-block-title">${u.toolsTitle}</h4>
+        <ul class="gx-tools">
+          ${b.tools.map(([name, img]) => `<li class="gx-tool"><img src="${esc(img)}" alt="" loading="lazy" data-gx-name="${esc(name)}"><span>${esc(name)}</span></li>`).join("")}
+        </ul>
+      </aside>
+      <div class="gx-main">
+        <div class="gx-main-head">
+          <h4 class="gx-block-title">${u.skillsTitle} <span>(${b.skills.length})</span></h4>
+          <button type="button" class="gx-toggle-all" data-all="${allOpen ? "close" : "open"}">${allOpen ? u.collapse : u.expand}</button>
+        </div>
+        <ul class="gx-skills">${b.skills.map((s, i) => skillHTML(b, s, i, u)).join("")}</ul>
+      </div>`;
+  }
+
+  /* ---------- Pintado y eventos ---------- */
+  function paintPanel(root) {
+    const u = UI[lang() ? "en" : "es"];
+    const b = BRANCHES[active];
+    root.querySelectorAll(".gx-tab").forEach((tab, idx) => {
+      const on = idx === active;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+    const panel = root.querySelector(".gx-panel");
+    panel.setAttribute("aria-labelledby", `gx-tab-${active}`);
+    panel.style.setProperty("--c", b.color);
+    panel.innerHTML = panelHTML(u);
+    fixImages(panel);
+  }
+
+  function selectBranch(root, idx, focus) {
+    active = (idx + BRANCHES.length) % BRANCHES.length;
+    paintPanel(root);
+    const tab = root.querySelector(`#gx-tab-${active}`);
+    if (focus) tab?.focus();
+    // En móvil, mantiene visible la pestaña elegida dentro de la tira desplazable.
+    tab?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
+  }
+
+  function bind(target) {
+    if (target.dataset.gxBound) return;
+    target.dataset.gxBound = "1";
+
+    target.addEventListener("click", (e) => {
+      const root = target.querySelector(".gx");
+      if (!root) return;
+
+      const tab = e.target.closest(".gx-tab");
+      if (tab) {
+        selectBranch(root, Number(tab.id.replace("gx-tab-", "")), false);
+        return;
+      }
+
+      const btn = e.target.closest(".gx-skill-btn");
+      if (btn) {
+        const key = btn.dataset.key;
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        if (open) openSkills.add(key); else openSkills.delete(key);
+        btn.setAttribute("aria-expanded", String(open));
+        const item = btn.closest(".gx-skill");
+        item.classList.toggle("is-open", open);
+        item.querySelector(".gx-skill-detail").hidden = !open;
+        // Actualiza el texto del botón "expandir/contraer todo"
+        const b = BRANCHES[active];
+        const u = UI[lang() ? "en" : "es"];
+        const all = b.skills.every((_, i) => openSkills.has(`${b.id}:${i}`));
+        const tog = root.querySelector(".gx-toggle-all");
+        if (tog) { tog.dataset.all = all ? "close" : "open"; tog.textContent = all ? u.collapse : u.expand; }
+        return;
+      }
+
+      const toggle = e.target.closest(".gx-toggle-all");
+      if (toggle) {
+        const b = BRANCHES[active];
+        const open = toggle.dataset.all === "open";
+        b.skills.forEach((_, i) => (open ? openSkills.add(`${b.id}:${i}`) : openSkills.delete(`${b.id}:${i}`)));
+        paintPanel(root);
+      }
+    });
+
+    target.addEventListener("keydown", (e) => {
+      const tab = e.target.closest(".gx-tab");
+      if (!tab) return;
+      const cur = Number(tab.id.replace("gx-tab-", ""));
+      let next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = cur + 1;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = cur - 1;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = BRANCHES.length - 1;
+      if (next === null) return;
+      e.preventDefault();
+      selectBranch(target.querySelector(".gx"), next, true);
+    });
+  }
+
+  function renderSkills() {
+    const target = document.querySelector("#skills-list");
+    if (!target) return;
+    const u = UI[lang() ? "en" : "es"];
+
+    target.innerHTML = `
+      <div class="gx">
+        <div class="gx-head">
+          <div class="gx-head-copy">
+            <h3>${u.title}</h3>
+            <p>${u.sub}</p>
+          </div>
+          <ul class="gx-stats">${statsHTML(u)}</ul>
+        </div>
+
+        <div class="gx-legend" aria-label="${u.legend}">
+          <span class="gx-legend-title">${u.legend}</span>
+          <ul>
+            ${[1, 2, 3, 4, 5].map((n) => `<li>${meter(n)}<span>${u.levels[n]}</span></li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="gx-tabs" role="tablist" aria-label="${u.branches}">${tabsHTML(u)}</div>
+        <section class="gx-panel" id="gx-panel" role="tabpanel" tabindex="0"></section>
+        <p class="gx-hint">${u.hint}</p>
+      </div>`;
+
+    paintPanel(target.querySelector(".gx"));
+    bind(target);
+  }
+
+  window.renderSkills = renderSkills;
+  // Si el DOM ya estaba listo (o script.js ya pintó la versión anterior), vuelve a pintar con este diseño.
+  if (document.readyState !== "loading") renderSkills();
 })();
