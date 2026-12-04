@@ -4992,6 +4992,42 @@ function setupFloatingPhysics() {
   hud.setAttribute("aria-label", "Progreso");
   document.body.appendChild(hud);
 
+    /* ---------- Pistas del siguiente trofeo ---------- */
+  const TROPHY_ORDER = ["record3", "pet", "map", "tower", "goal", "konami"];
+  const trophyHint = () => {
+    const next = TROPHY_ORDER.find((k) => !won[k]);
+    if (!next) return "";
+    const docsTotal = typeof documents !== "undefined" ? documents.length : 7;
+    const docsSeen = typeof openedDocuments !== "undefined" ? openedDocuments.size : 0;
+    const hints = {
+      record3: t(
+        `Portada: pulsa «Jugar con físicas» y supera tu récord haciendo chocar los recuadros (${recordBeats}/3).`,
+        `Cover: tap “Play with physics” and beat your high score by bouncing the cards (${recordBeats}/3).`
+      ),
+      pet: t(
+        `Sobre mí: toca el retrato de Pablo hasta golpearlo 10 veces (${Math.min(pokes, 10)}/10).`,
+        `About me: tap Pablo's portrait 10 times (${Math.min(pokes, 10)}/10).`
+      ),
+      map: t(
+        `Investigación: abre todos los expedientes del archivo (${docsSeen}/${docsTotal}).`,
+        `Research: open every case file in the archive (${docsSeen}/${docsTotal}).`
+      ),
+      tower: t(
+        "Reconocimientos: mueve los premios hasta copiar la figura de la torre.",
+        "Recognition: move the awards until the tower copies the figure."
+      ),
+      goal: t(
+        "Experiencia: baja por el mapa hasta la meta y recoge la moneda final.",
+        "Experience: scroll the map down to the finish line and collect the final coin."
+      ),
+      konami: t(
+        "Un código clásico de teclado: ↑ ↑ ↓ ↓ ← → ← → B A.",
+        "A classic keyboard code: ↑ ↑ ↓ ↓ ← → ← → B A."
+      ),
+    };
+    return `🏆 ${t("Siguiente trofeo", "Next trophy")} · ${TROPHIES[next][L() === "en" ? 1 : 0]}: ${hints[next]}`;
+  };
+
   const drawHud = (bump, earned = false) => {
     queueMicrotask(() => hudListeners.forEach((fn) => fn()));
     const total = Object.keys(TROPHIES).length;
@@ -5007,20 +5043,60 @@ function setupFloatingPhysics() {
     const shopExpanded = q("#pmm-shop-panel")?.hidden === false;
     const shopClasses = ["pmm-chip", "pmm-shop-toggle", bump === "c" ? "is-bump" : "", earnedTypes.has("c") ? "is-earned" : ""].filter(Boolean).join(" ");
     const trophyClasses = ["pmm-chip", "pmm-trophy-btn", complete ? "is-complete" : "", bump === "t" ? "is-bump" : "", earnedTypes.has("t") ? "is-earned" : ""].filter(Boolean).join(" ");
-    const trophyMarkup = complete
-      ? `<button type="button" class="${trophyClasses}" aria-label="${t(`Trofeos: ${n} de ${total}. Pulsa para celebrar.`, `Trophies: ${n} of ${total}. Activate to celebrate.`)}" title="${unlockedNames}">🏆 ${n}/${total}</button>`
-      : "";
+    /* El botón existe siempre, pero el CSS solo lo muestra en móvil. */
+    const trophyMarkup = `<button type="button" class="${trophyClasses}" aria-label="${
+      complete
+        ? t(`Trofeos: ${n} de ${total}. Pulsa para celebrar.`, `Trophies: ${n} of ${total}. Activate to celebrate.`)
+        : t(`Trofeos: ${n} de ${total}. Pulsa para ver una pista.`, `Trophies: ${n} of ${total}. Activate for a hint.`)
+    }" title="${unlockedNames}">🏆 ${n}/${total}</button>`;
+
     hud.innerHTML =
-      `<button type="button" id="pmm-shop-toggle" class="${shopClasses}" title="${t("Abrir tienda", "Open shop")}" aria-label="${t("Abrir tienda. Monedas:", "Open shop. Coins:")} ${coins}" aria-controls="pmm-shop-panel" aria-expanded="${shopExpanded}"><svg class="pmm-shop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10c0 1.4 1 2.5 2.2 2.5S7.5 11.4 7.5 10c0 1.4.9 2.5 2.25 2.5S12 11.4 12 10c0 1.4.9 2.5 2.25 2.5S16.5 11.4 16.5 10c0 1.4 1 2.5 2.2 2.5S21 11.4 21 10M8 20v-5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pmm-coins-value" aria-live="polite">${coins}</span></button>` +
-      trophyMarkup;
+      `<button type="button" id="pmm-shop-toggle" class="${shopClasses}" title="${t("Abrir tienda", "Open shop")}" aria-label="${t("Abrir tienda. Monedas:", "Open shop. Coins:")} ${coins}" aria-controls="pmm-shop-panel" aria-expanded="${shopExpanded}"><svg class="pmm-shop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10c0 1.4 1 2.5 2.2 2.5S7.5 11.4 7.5 10c0-1.4.9-2.5 2.25-2.5S12 11.4 12 10c0 1.4.9 2.5 2.25 2.5S16.5 11.4 16.5 10c0 1.4.9 2.5 2.2-2.5S21 11.4 21 10M8 20v-5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pmm-coins-value" aria-live="polite">${coins}</span></button>` +
+      trophyMarkup +
+      `<button type="button" class="pmm-secret-reset" id="pmm-secret-reset" hidden aria-label="${t("Reiniciar progreso", "Reset progress")}" title="${t("Reiniciar trofeos, monedas y cursores", "Reset trophies, coins and cursors")}">↺</button>`;
 
     q(".pmm-shop-toggle", hud)?.addEventListener("click", () => {
       window.dispatchEvent(new Event("pmm:open-shop"));
     });
-    const trophyBtn = q(".pmm-trophy-btn", hud);
-    trophyBtn?.addEventListener("click", () => {
-      confetti(45);
-      toast(t("🎉 ¡Todos los trofeos desbloqueados!", "🎉 All trophies unlocked!"));
+    const trophyButton = q(".pmm-trophy-btn", hud);
+    const secretReset = q("#pmm-secret-reset", hud);
+    trophyButton?.addEventListener("click", () => {
+      if (allTrophiesUnlocked()) {
+        confetti(45); /* confeti solo con los 6 trofeos */
+        toast(t("🎉 ¡Todos los trofeos desbloqueados!", "🎉 All trophies unlocked!"));
+      } else {
+        toast(trophyHint());
+      }
+    });
+    trophyButton?.addEventListener("dblclick", () => {
+      if (!secretReset) return;
+      secretReset.hidden = !secretReset.hidden;
+      toast(secretReset.hidden
+        ? t("Reinicio secreto oculto.", "Secret reset hidden.")
+        : t("Reinicio secreto desbloqueado.", "Secret reset unlocked."));
+      if (!secretReset.hidden) secretReset.focus();
+    });
+    secretReset?.addEventListener("click", () => {
+      const ok = window.confirm(t(
+        "¿Reiniciar trofeos, monedas y cursores comprados? Esta acción no se puede deshacer.",
+        "Reset trophies, coins and purchased cursors? This cannot be undone."
+      ));
+      if (!ok) return;
+      ["coins", "trophies", "claimed", "cur_owned", "cur_eq", "pokes", "physics_record_beats", "physics_tracked_best", "played"].forEach((key) => {
+        try { localStorage.removeItem("pmm:" + key); } catch { /* almacenamiento bloqueado */ }
+      });
+      try { sessionStorage.removeItem("pmm:session:experience-flags"); } catch { /* almacenamiento bloqueado */ }
+      coins = 0;
+      won = {};
+      Object.keys(claimed).forEach((key) => delete claimed[key]);
+      recordBeats = 0;
+      pokes = 0;
+      trackedBest = null;
+      beatInCurrentRun = false;
+      secretReset.hidden = true;
+      drawHud();
+      window.dispatchEvent(new Event("pmm:progress-reset"));
+      toast(t("Progreso reiniciado a 0.", "Progress reset to 0."));
     });
 
     if (earned) {
@@ -5029,6 +5105,24 @@ function setupFloatingPhysics() {
         earnedTypes.clear();
         hud.querySelectorAll(".is-earned").forEach((chip) => chip.classList.remove("is-earned"));
       }, 2600);
+    }
+  };
+
+  /* Monedas estilo Super Mario que saltan desde el botón de la tienda */
+  const coinPop = (amount) => {
+    const btn = q("#pmm-shop-toggle");
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const count = Math.min(amount, 4);
+    for (let i = 0; i < count; i++) {
+      const coin = document.createElement("span");
+      coin.className = "pmm-coin-pop";
+      coin.style.left = `${r.left + r.width / 2 + (i - (count - 1) / 2) * 16}px`;
+      coin.style.top = `${r.top + 4}px`;
+      coin.style.animationDelay = `${i * 90}ms`;
+      coin.innerHTML = "<i></i>" + (i === 0 ? `<b>+${amount}</b>` : "");
+      document.body.appendChild(coin);
+      setTimeout(() => coin.remove(), 900 + i * 90);
     }
   };
 
@@ -5042,11 +5136,12 @@ function setupFloatingPhysics() {
     setTimeout(() => el.remove(), 3300);
   };
 
-  const addCoins = (n) => {
+    const addCoins = (n) => {
     if (n <= 0) return;
     coins += n;
     store.set("coins", coins);
     drawHud("c", true);
+    coinPop(n);
   };
 
   const unlock = (id) => {
@@ -5108,6 +5203,7 @@ function setupFloatingPhysics() {
     has: (key) => Boolean(claimed[key]),
     getCoins: () => coins,
     onHud: (fn) => hudListeners.push(fn),
+    resetProgress: () => q("#pmm-secret-reset")?.click(),
   };
 
 
@@ -5176,6 +5272,7 @@ function setupFloatingPhysics() {
 
   /* ---------- Retrato interactivo ---------- */
   let pokes = store.get("pokes", 0);
+  let bubbleTimer = 0;
   const lines = [
     ["¡Hadouken! Ese golpe tenía buen game feel.", "Hadouken! That hit had great game feel."],
     ["Cada golpe necesita su feedback.", "Every hit needs its feedback."],
@@ -5197,12 +5294,34 @@ function setupFloatingPhysics() {
     p.classList.remove("is-poked");
     void p.offsetWidth;
     p.classList.add("is-poked");
-    p.querySelector(".pmm-bubble")?.remove();
+    // La frase sale FUERA del retrato (al lado en escritorio, debajo en móvil)
+    // para no tapar la animación del personaje.
+    const stage = p.closest(".cs-stage") || p.parentElement;
+    const col = p.closest(".cs-portrait-col") || p;
+    stage.querySelector(".pmm-bubble")?.remove();
+    clearTimeout(bubbleTimer);
     const b = document.createElement("span");
-    b.className = "pmm-bubble";
+    b.className = "pmm-bubble pmm-bubble--out";
     b.textContent = lines[rnd(0, lines.length - 1)][L() === "en" ? 1 : 0];
-    p.appendChild(b);
-    setTimeout(() => b.remove(), 1600);
+    stage.appendChild(b);
+    const sr = stage.getBoundingClientRect();
+    const cr = col.getBoundingClientRect();
+    const dossier = stage.querySelector(".cs-dossier");
+    const sideBySide = dossier ? dossier.getBoundingClientRect().left >= cr.right - 4 : false;
+    if (sideBySide) {
+      // Junto al personaje, a la derecha del marco
+      b.dataset.side = "right";
+      b.style.left = `${Math.round(cr.right - sr.left + 18)}px`;
+      b.style.top = `${Math.round(cr.top - sr.top + Math.min(120, cr.height * 0.18))}px`;
+    } else {
+      // Apilado (móvil/tablet): debajo del marco del retrato
+      b.dataset.side = "below";
+      const w = b.offsetWidth;
+      const left = Math.max(8, Math.min(sr.width - w - 8, cr.left - sr.left + (cr.width - w) / 2));
+      b.style.left = `${Math.round(left)}px`;
+      b.style.top = `${Math.round(cr.bottom - sr.top + 16)}px`;
+    }
+    bubbleTimer = setTimeout(() => b.remove(), 2000);
   });
 
   /* ---------- Código Konami ---------- */
@@ -5567,6 +5686,10 @@ function setupFloatingPhysics() {
       });
     });
     G.onHud(render);
+    window.addEventListener("pmm:progress-reset", () => {
+      apply("classic");
+      render();
+    });
     apply(store.get("cur_eq", "classic"));
     render();
   }

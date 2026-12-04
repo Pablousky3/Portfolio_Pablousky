@@ -13430,10 +13430,7 @@ textarea:focus-visible {
 #about .cs-portrait.is-ko .cs-portrait-img {
   filter: grayscale(1) brightness(0.6);
 }
-/* La burbuja de frase baja para no tapar la barra */
-#about .pmm-bubble {
-  top: 96px;
-}
+/* La burbuja de frase ahora sale fuera del retrato (ver .pmm-bubble--out) */
 
 /* ---------- 3. Titular con el oro cromado del logo ---------- */
 #about .vs-headline {
@@ -18330,14 +18327,20 @@ main > section:not(.hero-section) {
   inset: 2px 6px 2px 2px;
 }
 
-/* Efecto de cambio de personaje: destello + barrido rápido */
-#about .cs-portrait.is-swapping .cs-photo,
+/* Efecto de cambio de personaje: fundido suave (sin barrido ni destello) */
 #about .cs-portrait.is-swapping .cs-sprite {
-  animation: cs-skin-swap 0.5s steps(8) both;
+  animation: cs-skin-fade 0.45s ease-out both;
 }
-@keyframes cs-skin-swap {
-  0% { clip-path: inset(0 100% 0 0); filter: brightness(2.2) contrast(1.2); }
-  100% { clip-path: inset(0 0 0 0); filter: none; }
+#about .cs-portrait.is-swapping .cs-photo {
+  animation: cs-photo-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes cs-skin-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes cs-photo-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
 }
 
 @media (max-width: 520px) {
@@ -18350,23 +18353,26 @@ main > section:not(.hero-section) {
 }
 
 /* ============================================================================
-   RETRATO · FOTO REAL · ajuste v2
-   La foto es más pequeña, va enmarcada y ocupa un hueco propio entre el botón
-   (arriba) y la placa del nombre (abajo): ninguna capa la tapa.
+   RETRATO · FOTO REAL · ajuste v4
+   La foto se ve ENTERA (sin recortes) y más pequeña: ocupa su propio hueco entre
+   el botón (arriba) y la placa del nombre (abajo), centrada, con marco fino.
+   --photo-top / --photo-bottom los calcula script.js (función layout()).
    ============================================================================ */
 #about .cs-portrait.is-photo .cs-photo {
-  inset: auto;
-  top: var(--photo-top, 106px);
-  left: 18px;
-  z-index: 6;                       /* por encima del tinte y de las capas del fondo */
-  box-sizing: border-box;
-  width: calc(100% - 36px);
-  height: calc(100% - var(--photo-top, 106px) - var(--photo-bottom, 150px));
-  object-fit: contain;              /* se ve entera, sin recortes */
+  position: absolute;
+  inset: var(--photo-top, 106px) 0 var(--photo-bottom, 150px) 0;
+  z-index: 6;
+  box-sizing: content-box;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 76px);                                   /* margen lateral + marco */
+  max-height: calc(100% - var(--photo-top, 106px) - var(--photo-bottom, 150px) - 6px);
+  margin: auto;                                                   /* centrada en el hueco */
+  padding: 0;
+  object-fit: contain;
   object-position: center;
-  padding: 4px;
   border: 3px solid var(--u-accent, var(--cs-accent, #ff6b4a));
-  background: rgba(7, 13, 20, 0.7);
+  background: #070d33;
   box-shadow:
     0 0 0 2px #000,
     5px 5px 0 rgba(0, 0, 0, 0.5);
@@ -18374,21 +18380,94 @@ main > section:not(.hero-section) {
   transform: none;
 }
 
-/* Sin el degradado oscuro encima: no ensucia ni oscurece la foto */
+/* Sin degradado encima: la foto no se oscurece */
 #about .cs-portrait.is-photo .cs-portrait-tint {
   display: none;
 }
 
-/* El destello de cambio de estilo (VS) no debe quedar bajo la foto */
+/* Barra de vida, botón y placa del nombre por encima */
+#about .cs-portrait.is-photo .sf-hud,
+#about .cs-portrait.is-photo .cs-photo-toggle {
+  z-index: 9;
+}
+#about .cs-portrait.is-photo .cs-id {
+  z-index: 8;
+}
 #about .cs-portrait.is-photo .vs-flash {
   z-index: 10;
 }
 
 @media (max-width: 520px) {
   #about .cs-portrait.is-photo .cs-photo {
-    left: 10px;
-    width: calc(100% - 20px);
+    max-width: calc(100% - 44px);
   }
+}
+
+/* ============================================================================
+   RETRATO · FRASES AL GOLPEAR  (fuera del retrato, sin tapar la animación)
+   JS añade .pmm-bubble--out al .cs-stage y le pone left/top y data-side.
+   ============================================================================ */
+.cs-stage {
+  position: relative;
+}
+.pmm-bubble.pmm-bubble--out {
+  position: absolute;
+  z-index: 30;
+  right: auto;
+  bottom: auto;
+  width: max-content;
+  max-width: min(260px, calc(100% - 16px));
+  transform: none;
+  pointer-events: none;
+  animation: pmm-pop-out 0.25s ease both;
+}
+/* Colita de la burbuja, apuntando al personaje */
+.pmm-bubble--out::before,
+.pmm-bubble--out::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+/* A la derecha del marco: la colita apunta a la izquierda */
+.pmm-bubble--out[data-side="right"] {
+  transform-origin: left center;
+}
+.pmm-bubble--out[data-side="right"]::before {
+  left: -17px;
+  top: 14px;
+  border-width: 9px 14px 9px 0;
+  border-color: transparent #12062e transparent transparent;
+}
+.pmm-bubble--out[data-side="right"]::after {
+  left: -11px;
+  top: 17px;
+  border-width: 6px 10px 6px 0;
+  border-color: transparent #fffdf7 transparent transparent;
+}
+/* Debajo del marco (móvil): la colita apunta hacia arriba */
+.pmm-bubble--out[data-side="below"] {
+  transform-origin: center top;
+}
+.pmm-bubble--out[data-side="below"]::before {
+  left: 50%;
+  top: -17px;
+  margin-left: -9px;
+  border-width: 0 9px 14px 9px;
+  border-color: transparent transparent #12062e transparent;
+}
+.pmm-bubble--out[data-side="below"]::after {
+  left: 50%;
+  top: -11px;
+  margin-left: -6px;
+  border-width: 0 6px 10px 6px;
+  border-color: transparent transparent #fffdf7 transparent;
+}
+@keyframes pmm-pop-out {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 /* ==========================================================================
@@ -20544,3 +20623,148 @@ body .site-shell { overflow: visible; overflow-x: clip; }
   animation: none !important;
 }
 
+/* ==========================================================================
+   DIVISOR · HABILIDADES · dados grandes, separación uniforme, sin luz amarilla
+   ========================================================================== */
+
+/* Sin destellos ni parpadeos amarillos en la barra */
+.uw-bar[data-world="skills"] .uw-art::before,
+.uw-bar[data-world="skills"] .uw-art::after {
+  display: none !important;
+  content: none !important;
+  animation: none !important;
+}
+.uw-bar[data-world="skills"] .uw-chip {
+  background: #eadcbc;
+  color: #1b140d;
+}
+.uw-bar[data-world="skills"] .uw-pips i.is-now {
+  background: #eadcbc;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Hilera de dados: cada dado ocupa una celda idéntica de 88px, así la separación es siempre la misma */
+.uw-bar[data-world="skills"] .uw-art {
+  height: 56px;
+  border-top: 2px solid #000;
+  background-color: #17110d;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='56' viewBox='0 0 440 56'%3E%3Cg stroke='%231b140d' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='44,8 64,46 24,46' fill='%23d9a441'/%3E%3Cpolygon points='44,8 64,46 44,36' fill='%23f1d38a' stroke='none'/%3E%3Cpath d='M44 8V36M24 46L44 36L64 46' fill='none'/%3E%3Cpolygon points='44,8 64,46 24,46' fill='none'/%3E%3Crect x='112' y='8' width='40' height='40' rx='7' fill='%237cc7ff'/%3E%3Crect x='119' y='15' width='26' height='26' rx='3' fill='%23b4e0ff' stroke-width='1.5'/%3E%3Cpolygon points='220,6 242,28 220,50 198,28' fill='%23b8d96b'/%3E%3Cpolygon points='220,6 242,28 220,28' fill='%23d9ee9f' stroke='none'/%3E%3Cpath d='M198 28H242M220 6V50' fill='none'/%3E%3Cpolygon points='220,6 242,28 220,50 198,28' fill='none'/%3E%3Cpolygon points='308,7 328,21.5 320.3,46.2 295.7,46.2 288,21.5' fill='%23a98bff'/%3E%3Cpolygon points='308,18 317.5,24.9 313.9,36.1 302.1,36.1 298.5,24.9' fill='%23cdbcff' stroke-width='1.5'/%3E%3Cpath d='M308 7V18M328 21.5L317.5 24.9M320.3 46.2L313.9 36.1M295.7 46.2L302.1 36.1M288 21.5L298.5 24.9' fill='none'/%3E%3Cpolygon points='396,6 415,17 415,39 396,50 377,39 377,17' fill='%23ff6b4a'/%3E%3Cpolygon points='396,17 406,34 386,34' fill='%23ffa08a' stroke-width='1.5'/%3E%3Cpath d='M396 6V17M415 17L406 34M415 39L406 34M396 50V34M377 39L386 34M377 17L386 34' fill='none'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 2px, transparent 2px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 2px, transparent 2px),
+    linear-gradient(180deg, transparent 0 15px, rgba(0, 0, 0, 0.5) 15px 17px, transparent 17px),
+    linear-gradient(180deg, #2a211a, #17110d);
+  background-size: 440px 56px, 38px 17px, 38px 17px, 100% 17px, auto;
+  background-position: center center, 0 0, 19px 17px, 0 0, 0 0;
+  background-repeat: repeat-x, repeat, repeat, repeat, no-repeat;
+}
+
+@media (max-width: 600px) {
+  .uw-bar[data-world="skills"] .uw-art {
+    height: 48px;
+    background-size: 377px 48px, 38px 17px, 38px 17px, 100% 17px, auto;
+  }
+}
+
+/* ==========================================================================
+   DIVISOR · HABILIDADES · mismo tamaño y tipografía que el resto de divisores
+   (se mantiene la temática de dados sobre muro de mazmorra, a escala común)
+   ========================================================================== */
+.uw-bar[data-world="skills"] .uw-name {
+  font: 700 0.74rem var(--mono, monospace);
+  letter-spacing: 0.14em;
+  color: #fff;
+}
+.uw-bar[data-world="skills"] .uw-cart {
+  color: rgba(233, 236, 233, 0.62);
+}
+.uw-bar[data-world="skills"] .uw-chip {
+  background: var(--to);
+  color: #0b0f14;
+}
+.uw-bar[data-world="skills"] .uw-art {
+  height: 30px;
+  background-size: 236px 30px, 38px 15px, 38px 15px, 100% 15px, auto;
+  background-position: center center, 0 0, 19px 15px, 0 0, 0 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='56' viewBox='0 0 440 56'%3E%3Cg stroke='%231b140d' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='44,8 64,46 24,46' fill='%23d9a441'/%3E%3Cpath d='M44 8V36M24 46L44 36L64 46' fill='none'/%3E%3Crect x='112' y='8' width='40' height='40' rx='7' fill='%237cc7ff'/%3E%3Crect x='119' y='15' width='26' height='26' rx='3' fill='%23b4e0ff' stroke-width='1.5'/%3E%3Cpolygon points='220,6 242,28 220,50 198,28' fill='%23b8d96b'/%3E%3Cpath d='M198 28H242M220 6V50' fill='none'/%3E%3Cpolygon points='308,7 328,21.5 320.3,46.2 295.7,46.2 288,21.5' fill='%23a98bff'/%3E%3Cpolygon points='308,18 317.5,24.9 313.9,36.1 302.1,36.1 298.5,24.9' fill='%23cdbcff' stroke-width='1.5'/%3E%3Cpolygon points='396,6 415,17 415,39 396,50 377,39 377,17' fill='%23ff6b4a'/%3E%3Cpolygon points='396,17 406,34 386,34' fill='%23ffa08a' stroke-width='1.5'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 2px, transparent 2px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 0 2px, transparent 2px),
+    linear-gradient(180deg, transparent 0 13px, rgba(0, 0, 0, 0.5) 13px 15px, transparent 15px),
+    linear-gradient(180deg, #2a211a, #17110d);
+}
+@media (max-width: 600px) {
+  .uw-bar[data-world="skills"] .uw-art {
+    height: 30px;
+    background-size: 236px 30px, 38px 15px, 38px 15px, 100% 15px, auto;
+  }
+}
+
+/* HUD · el botón de trofeos permanece disponible también en escritorio,
+   pero se mantiene discreto hasta que se interactúa con él o se desbloquea. */
+.pmm-secret-reset[hidden] {
+  display: none !important;
+}
+.pmm-secret-reset {
+  display: inline-grid;
+  place-items: center;
+  width: 31px;
+  min-width: 31px;
+  padding: 0;
+  border: 2px solid #12062e;
+  border-radius: 50%;
+  background: #fffdf7;
+  color: #12062e;
+  font-size: 18px;
+  line-height: 27px;
+  box-shadow: 0 3px 0 #12062e;
+  cursor: pointer;
+}
+.pmm-secret-reset:hover,
+.pmm-secret-reset:focus-visible {
+  background: #ff6b4a;
+  outline: 3px solid #7cc7ff;
+  outline-offset: 2px;
+}
+
+/* Moneda de Super Mario que salta desde el botón de la tienda */
+.pmm-coin-pop {
+  position: fixed;
+  z-index: 9998;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: pmm-coin-rise 0.7s steps(9, end) both;
+}
+.pmm-coin-pop i {
+  position: absolute;
+  left: -8px;
+  top: -24px;
+  width: 16px;
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' shape-rendering='crispEdges'%3E%3Cg fill='%238a5a00'%3E%3Crect x='3' width='4' height='14'/%3E%3Crect x='2' y='1' width='6' height='12'/%3E%3Crect x='1' y='2' width='8' height='10'/%3E%3C/g%3E%3Cg fill='%23ffc800'%3E%3Crect x='3' y='1' width='4' height='12'/%3E%3Crect x='2' y='2' width='6' height='10'/%3E%3C/g%3E%3Crect x='2' y='3' width='1' height='8' fill='%23fff0a0'/%3E%3Crect x='4' y='3' width='2' height='8' fill='%23e08a00'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: pmm-coin-spin 0.28s steps(1, end) 3;
+}
+.pmm-coin-pop b {
+  position: absolute;
+  left: 12px;
+  top: -22px;
+  color: #ffd23f;
+  font: 400 0.55rem/1 "Press Start 2P", monospace;
+  text-shadow: 2px 2px 0 #000;
+  white-space: nowrap;
+}
+@keyframes pmm-coin-rise {
+  0% { opacity: 1; transform: translateY(0); }
+  60% { opacity: 1; transform: translateY(-34px); }
+  100% { opacity: 0; transform: translateY(-22px); }
+}
+@keyframes pmm-coin-spin {
+  0% { transform: scaleX(1); }
+  25% { transform: scaleX(0.5); }
+  50% { transform: scaleX(0.12); }
+  75% { transform: scaleX(0.5); }
+}
