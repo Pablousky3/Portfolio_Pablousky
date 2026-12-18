@@ -1,3 +1,42 @@
+/*
+ * ÍNDICE DE LÓGICA
+ * 01 Arranque y marca · 02 Utilidades · 03 Ficha de proyecto
+ * 04 Documentos · 05 Scroll y Sobre mí · 06 Traducción y modales
+ * 07 Habilidades · 08 Proyectos · 09 Navegación e idioma
+ * 10 Física · 11 Progreso y premios · 12 Extras · 13 Experiencia/contacto
+ * 14 Reconocimientos · 15 Renderizadores finales
+ *
+ * Regla: los datos editables viven en datos.js e idiomas.js, no aquí.
+ */
+
+// 00. MEDIOS: evita iconos rotos si un recurso local no está disponible.
+// La capa conserva el espacio reservado y muestra un estado legible en lugar
+// de dejar una imagen rota o un vídeo vacío en mitad del portfolio.
+const mediaFallbackLabel = (element) => {
+  const value = element?.getAttribute("alt") || element?.getAttribute("src") || "Recurso visual";
+  return String(value).split("/").pop().replace(/\.[a-z0-9]+(?:[?#].*)?$/i, "");
+};
+const replaceMissingMedia = (element) => {
+  if (!element || element.dataset.mediaFallback === "1") return;
+  // La foto personal tiene su propio selector y no debe convertirse en una
+  // etiqueta de fallback como "Foto de Pablo" antes de inicializarse.
+  if (element.classList?.contains("cs-photo")) return;
+  element.dataset.mediaFallback = "1";
+  const fallback = document.createElement("span");
+  fallback.className = "media-fallback";
+  fallback.setAttribute("role", "img");
+  fallback.setAttribute("aria-label", `Vista previa no disponible: ${mediaFallbackLabel(element)}`);
+  fallback.textContent = mediaFallbackLabel(element);
+  element.replaceWith(fallback);
+};
+document.addEventListener("error", (event) => {
+  const element = event.target;
+  if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement) replaceMissingMedia(element);
+}, true);
+document.querySelectorAll("img, video").forEach((element) => {
+  if (element instanceof HTMLImageElement && element.complete && element.naturalWidth === 0) replaceMissingMedia(element);
+});
+
 // 01. INICIO: decide qué vista montar y conecta controles comunes.
 document.addEventListener("DOMContentLoaded", () => {
   const isProjectPage = document.body.dataset.page === "project";
@@ -6,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderProjectPage();
   } else {
     renderProjects();
-    renderSkills();
+    window.renderSkills?.();
     renderDocuments();
     applyStaticLanguage();
     setupDocumentFilters();
@@ -34,6 +73,7 @@ const MASCOTS = {
   narrative: {
     still: "Imagenes/personaje-estatico.png",
     idle: "Imagenes/personaje.gif",
+    favicon: "Imagenes/Cabezas/Cabeza toxby .gif",
     pawnIdle: "Imagenes/recorrido-parado.gif",
     pawnRun: "Imagenes/recorrido-correr.gif",
   },
@@ -41,6 +81,7 @@ const MASCOTS = {
   systems: {
     still: "Imagenes/mascota-verde-estatico.png",
     idle: "Imagenes/mascota-verde-idle.gif",
+    favicon: "Imagenes/Cabezas/Cabeza Slummyt.gif",
     pawnIdle: "Imagenes/mascota-verde-idle.gif",
     pawnRun: "Imagenes/mascota-verde-correr.gif",
   },
@@ -48,6 +89,7 @@ const MASCOTS = {
   prototype: {
     still: "Imagenes/mascota-azul-estatico.png",
     idle: "Imagenes/mascota-azul-idle.gif",
+    favicon: "Imagenes/Cabezas/Cabeza Frocip.gif",
     pawnIdle: "Imagenes/mascota-azul-idle.gif",
     pawnRun: "Imagenes/mascota-azul-correr.gif",
   },
@@ -64,12 +106,20 @@ try {
   /* El navegador puede bloquear el almacenamiento en modo privado. */
 }
 let currentMascot = MASCOTS[savedMascotFocus] || MASCOTS.narrative;
+const updateFavicon = (mascot = currentMascot) => {
+  const favicon = document.querySelector("#site-favicon");
+  if (!favicon || !(mascot?.favicon || mascot?.idle)) return;
+  if (document.documentElement.classList.contains("modo-calma") && mascot?.still) { favicon.type = "image/png"; favicon.href = mascot.still; return; } // modo-calma: favicon sin animar
+  favicon.type = "image/gif";
+  favicon.href = mascot.favicon || mascot.idle;
+};
 const applyPersistedFocusTheme = (focusId = savedMascotFocus) => {
   const accent = FOCUS_ACCENTS[focusId] || FOCUS_ACCENTS.narrative;
   document.documentElement.style.setProperty("--coral", accent);
   document.documentElement.style.setProperty("--pmm-accent", accent);
 };
 applyPersistedFocusTheme();
+updateFavicon();
 window.pmmMascot = () => currentMascot;
 
 // Precarga para que el cambio de color/hover no parpadee.
@@ -85,6 +135,7 @@ if (character) {
   character.src = currentMascot.still;
   character.addEventListener("mouseenter", () => {
     characterHovered = true;
+    if (document.documentElement.classList.contains("modo-calma")) return; // modo-calma: logo estático
     character.src = currentMascot.idle;
   });
   character.addEventListener("mouseleave", () => {
@@ -97,6 +148,7 @@ if (character) {
 window.pmmSetMascot = (focusId) => {
   currentMascot = MASCOTS[focusId] || MASCOTS.narrative;
   applyPersistedFocusTheme(focusId);
+  updateFavicon();
   try {
     localStorage.setItem("pmm:selected-focus", focusId);
   } catch {
@@ -119,1845 +171,279 @@ const onAll = (selector, event, callback, root = document) =>
     .querySelectorAll(selector)
     .forEach((element) => element.addEventListener(event, callback));
 
-// 04. DATOS — HABILIDADES: categorías, descripciones y herramientas.
-const skills = [
-  {
-    title: "Diseño y prototipado",
-    label: "ÁREA PRINCIPAL",
-    wide: true,
-    tools: [
-      {
-        name: "Unity",
-        image: "Imagenes/Habilidades/Aplicaciones/unity-logo.png",
-      },
-      {
-        name: "Unreal",
-        image: "Imagenes/Habilidades/Aplicaciones/Unreal.png",
-      },
-      {
-        name: "Construct",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/construct-logo-DF244B4ECA-seeklogo.com.png",
-      },
-      {
-        name: "Figma",
-        image: "Imagenes/Habilidades/Aplicaciones/Figma-logo.svg.png",
-      },
-      {
-        name: "Miro",
-        image: "Imagenes/Habilidades/Aplicaciones/Miro.png",
-      },
-      {
-        name: "Notion",
-        image: "Imagenes/Habilidades/Aplicaciones/Notion-logo.svg.png",
-      },
-    ],
-    image: "Imagenes/Habilidades/Diseño de videojuegos.gif",
-    description:
-      "Me gusta pensar en las reglas como el idioma del juego: tienen que ser claras, pero también dejar espacio para que el jugador las interprete y se sorprenda.",
-    items: [
-      [
-        "Diseño de Narrativa",
-        "Me encargo de crear y estructurar la historia, personajes, universo y diálogos, integrando la narrativa con las mecánicas y la experiencia del jugador.",
-      ],
-      [
-        "Level design",
-        "Me encargo de diseñar los espacios jugables, recorridos, retos, objetivos y ritmo de los niveles para construir una experiencia equilibrada y atractiva.",
-      ],
-      [
-        "Diseño de sistemas",
-        "Me encargo de diseñar las reglas, mecánicas, progresión, recursos y relaciones entre los diferentes sistemas que conforman la experiencia de juego.",
-      ],
-      [
-        "UX/UI",
-        "Me encargo de diseñar y optimizar la experiencia del usuario, facilitando la interacción con las interfaces, sistemas y mecánicas de forma clara, intuitiva y accesible.",
-      ],
-      [
-        "Prototipado y Testeo",
-        "Me encargo de crear prototipos para probar y validar mecánicas, sistemas e ideas de diseño, detectando problemas y realizando iteraciones antes de su implementación final.",
-      ],
-      [
-        "Documentación",
-        "Me encargo de estructurar y mantener la documentación del proyecto, definiendo mecánicas, sistemas, niveles y procesos para facilitar la comunicación y el desarrollo del equipo.",
-      ],
-      [
-        "Gamificación",
-        "Me encargo de aplicar principios y mecánicas de diseño de juegos a experiencias interactivas para fomentar la participación, motivación y consecución de objetivos.",
-      ],
-    ],
-  },
-  {
-    title: "Inteligencia artificial",
-    label: "ÁREA COMPLEMENTARIA",
-    image: "Imagenes/Habilidades/Inteligencia Artificial.png",
-    tools: [
-      {
-        name: "Copilot",
-        image: "Imagenes/Habilidades/Aplicaciones/IAs/microsoft-copilot.png",
-      },
-      {
-        name: "ChatGPT",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/IAs/chatgpt-logo-png_seeklogo-465219.png",
-      },
-      {
-        name: "Claude",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/IAs/claude-logo-png_seeklogo-554534.png",
-      },
-      {
-        name: "Gemini",
-        image: "Imagenes/Habilidades/Aplicaciones/IAs/Gemini-icon.png",
-      },
-    ],
-    description:
-      "Estoy aprendiendo a usar la IA como una herramienta de exploración, no como un sustituto de las decisiones.",
-    wide: true,
-    items: [
-      [
-        "Fundamentos de IA y Machine Learning",
-        "Me encargo de comprender y aplicar conceptos fundamentales de Inteligencia Artificial y Machine Learning en diferentes contextos y procesos creativos.",
-      ],
-      [
-        "Prompting",
-        "Me encargo de diseñar y optimizar prompts para obtener resultados precisos y adaptados a diferentes necesidades creativas.",
-      ],
-      [
-        "Soft IA",
-        "Me encargo de utilizar herramientas de IA orientadas a la generación de contenido, automatización y apoyo a procesos creativos.",
-      ],
-      [
-        "Aplicacion de IA para el analisis de datos",
-        "Me encargo de aplicar herramientas de Inteligencia Artificial al análisis, interpretación y explotación de datos.",
-      ],
-      [
-        "Aplicación de herramientas para optimización",
-        "Me encargo de identificar, seleccionar y aplicar herramientas de IA según las necesidades de cada proyecto, integrándolas en diferentes fases del proceso creativo.",
-      ],
-    ],
-  },
-  {
-    title: "Programación",
-    label: "ÁREA COMPLEMENTARIA",
-    image: "Imagenes/Habilidades/Programacion.jpg",
-    tools: [
-      {
-        name: "C#",
-        image: "Imagenes/Habilidades/Aplicaciones/Programación/c sharp.png",
-      },
-      {
-        name: "Unreal Blueprint",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/Programación/Unreal blueprint.png",
-      },
-      {
-        name: "Html",
-        image: "Imagenes/Habilidades/Aplicaciones/Programación/Html.png",
-      },
-      {
-        name: "Css",
-        image: "Imagenes/Habilidades/Aplicaciones/Programación/Css.png",
-      },
-      {
-        name: "Java script",
-        image: "Imagenes/Habilidades/Aplicaciones/Programación/Js.png",
-      },
-    ],
-    description:
-      "Programo lo suficiente para que una idea deje de ser una explicación y se convierta en algo que podamos jugar.",
-    items: [
-      [
-        "C#",
-        "Me encargo de programar videojuegos en Unity utilizando C#, creando mecánicas, sistemas e interacciones.",
-      ],
-      [
-        "Blueprint unreal",
-        "Me encargo de crear mecánicas y sistemas para videojuegos utilizando Blueprints en Unreal Engine.",
-      ],
-      [
-        "Html, css y js",
-        "Me encargo de crear páginas web utilizando HTML, CSS y JavaScript, trabajando tanto en el diseño como en la funcionalidad.",
-      ],
-      [
-        "Aprendiendo C++",
-        "Actualmente estoy aprendiendo C++ para ampliar mis conocimientos de programación y aplicarlos al desarrollo de videojuegos y aplicaciones.",
-      ],
-    ],
-  },
-  {
-    title: "Arte",
-    label: "ÁREA COMPLEMENTARIA",
-    image: "Imagenes/Habilidades/Arte.gif",
-    tools: [
-      {
-        name: "Aseprite",
-        image: "Imagenes/Habilidades/Aplicaciones/Dibujo/Logo_Aseprite.svg.png",
-      },
-      {
-        name: "Photoshop",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/Dibujo/Adobe_Photoshop_CC_icon.svg.png",
-      },
-      {
-        name: "Ilustrator",
-        image:
-          "Imagenes/Habilidades/Aplicaciones/Dibujo/Adobe_Illustrator_CC_icon.svg.png",
-      },
-    ],
-    description:
-      "El arte me ayuda a pensar con claridad y a que una idea empiece a tener una identidad propia.",
-    items: [
-      [
-        "Pixel Art",
-        "Me encargo de crear sprites, objetos y pequeños elementos visuales en pixel art para videojuegos.",
-      ],
-      [
-        "Bocetado",
-        "Utilizo bocetos sencillos para representar y desarrollar ideas antes de llevarlas a una versión más elaborada.",
-      ],
-      [
-        "Diseño de mapas",
-        "Me encargo de crear mapas y niveles cuadriculados, organizando espacios, recorridos y elementos del escenario.",
-      ],
-      [
-        "Documentación visual",
-        "Utilizo dibujos y esquemas para explicar mecánicas, diseños y conceptos de forma visual.",
-      ],
-    ],
-  },
-];
+// 03.1 AUDIO DE INTERFAZ: feedback breve y contextual sin archivos externos.
+// El AudioContext solo se crea después de una acción del usuario, como exige el navegador.
+const pmmSound = (() => {
+  let context = null;
+  let master = null;
+  let enabled = true;
+  const lastPlayed = new Map();
+  const prefersQuiet = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const themedSectionSelectors = {
+    bounce: ["#floating-physics-container"], starHit: ["#floating-physics-container"], starBurst: ["#floating-physics-container"], record: ["#floating-physics-container"], starWarning: ["#floating-physics-container"], wallBounce: ["#floating-physics-container"], pieceBounce: ["#floating-physics-container"],
+    cartPush: ["#projects-list"], cartInsert: ["#projects-list"], cartEject: ["#projects-list"],
+    punch: ["#about"], punchHeavy: ["#about"], combo: ["#about"], ko: ["#about"], versus: ["#about"], fight: ["#about"], refill: ["#about"],
+    portal: ["#process"], tile: ["#process"], pass: ["#process"], fail: ["#process"],
+    menuTick: ["#skills-list"], menuClose: ["#skills-list"], rupee: ["#skills-list"],
+    paper: ["#documents-grid"], shiftWin: ["#documents-grid"], shiftWarn: ["#documents-grid"],
+    tetrisPick: ["#shelf-stage"], tetrisLock: ["#shelf-stage"], lineClear: ["#shelf-stage"],
+    mcoin: ["#experience-map", '.uw-bar[data-world="experience"]'], brickBreak: ['.uw-bar[data-world="experience"]'], brickBack: ['.uw-bar[data-world="experience"]'], stageClear: ["#experience-map"], powerUp: ["#experience-map"],
+    ember: ["#contact"], emberSurge: ["#contact"], bonfire: ["#contact"],
+  };
+  const isVisible = (selectors) => selectors.some((selector) => {
+    const element = document.querySelector(selector);
+    if (!element || element.hidden) return false;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0
+      && rect.top < window.innerHeight && rect.left < window.innerWidth;
+  });
 
-const skillItemDescriptions = {
-  "Diseño de Narrativa": "I create and structure stories, characters, worlds and dialogue, integrating narrative with mechanics and the player experience.",
-  "Level design": "I design playable spaces, routes, challenges, objectives and level pacing to build a balanced and engaging experience.",
-  "Diseño de sistemas": "I design the rules, mechanics, progression, resources and relationships between the systems that shape the game experience.",
-  "UX/UI": "I design and optimise the user experience, making interfaces, systems and mechanics clear, intuitive and accessible.",
-  "Prototipado y Testeo": "I create prototypes to test and validate mechanics, systems and design ideas, identifying problems and iterating before final implementation.",
-  "Documentación": "I structure and maintain project documentation, defining mechanics, systems, levels and processes to support team communication and development.",
-  "Gamificación": "I apply game design principles and mechanics to interactive experiences to encourage participation, motivation and goal achievement.",
-  "Fundamentos de IA y Machine Learning": "I understand and apply fundamental Artificial Intelligence and Machine Learning concepts in different creative contexts and processes.",
-  "Prompting": "I design and optimise prompts to produce accurate results adapted to different creative needs.",
-  "Soft IA": "I use AI tools for content generation, automation and support across creative processes.",
-  "Aplicacion de IA para el analisis de datos": "I apply Artificial Intelligence tools to the analysis, interpretation and use of data.",
-  "Aplicación de herramientas para optimización": "I identify, select and apply AI tools according to each project's needs, integrating them into different stages of the creative process.",
-  "C#": "I program Unity video games in C#, creating mechanics, systems and interactions.",
-  "Blueprint unreal": "I create mechanics and systems for video games using Blueprints in Unreal Engine.",
-  "Html, css y js": "I create websites with HTML, CSS and JavaScript, working on both design and functionality.",
-  "Aprendiendo C++": "I am currently learning C++ to expand my programming knowledge and apply it to video game and application development.",
-  "Pixel Art": "I create sprites, objects and small visual elements in pixel art for video games.",
-  "Bocetado": "I use simple sketches to represent and develop ideas before turning them into a more polished version.",
-  "Diseño de mapas": "I create grid-based maps and levels, organising spaces, routes and elements of the environment.",
-  "Documentación visual": "I use drawings and diagrams to explain mechanics, designs and concepts visually.",
-};
+  try { enabled = localStorage.getItem("pmm-sound") !== "0"; } catch { /* modo privado */ }
 
-// 05. DATOS — PROYECTOS: ficha bilingüe, medios, equipo y tema.
-const projects = [
-  {
-    slug: "bugged-out",
-    caseStyle: "noir",
-    published: true,
-    featured: true,
-    title: {
-      es: "Bugged Out",
-      en: "Bugged Out",
-    },
-    type: {
-      es: "Videojuego",
-      en: "Video Game",
-    },
-    date: {
-      es: "2026",
-      en: "2026",
-    },
-    status: {
-      es: "En proceso",
-      en: "In progress",
-    },
-    description: {
-      es: "Aventura narrativa en tercera persona ambientada en un mundo noir de insectos, centrada en la investigación y la toma de decisiones.",
-      en: "Third-person narrative adventure set in a noir insect world, focused on investigation and decision-making.",
-    },
-    role: {
-      es: "Diseñador de narrativa",
-      en: "Narrative Designer",
-    },
-    tools: {
-      es: "Unreal Engine",
-      en: "Unreal Engine",
-    },
-    image: "",
-    video: "Imagenes/Juegos/Bugged Out/Presentacion MIG.mp4",
-    cardImage: "Imagenes/Juegos/Bugged Out/Presentacion MIG.gif",
-    cardVideo: "Imagenes/Juegos/Bugged Out/Presentacion MIG.gif",
-    website: {
-      enabled: false,
-      url: "",
-      label: {
-        es: "Visitar la página del juego",
-        en: "Visit the game website",
-      },
-    },
-    theme: {
-      primary: "#444545",
-      deep: "#0e0505",
-      accent: "#f70303",
-      secondary: "#8e0000",
-      glow: "rgba(255, 7, 7, 0.16)",
-      grid: "rgba(247, 243, 236, 0.08)",
-      radius: "20px",
-    },
-    team: {
-      name: {
-        es: "Evil Duck",
-        en: "Evil Duck",
-      },
-      members: [
-        {
-          name: {
-            es: "Andrés Calvo",
-          },
-          role: {
-            es: "Arte y Cinemáticas",
-            en: "Art & Cinematics",
-          },
-        },
-        {
-          name: {
-            es: "Lucía Pelado",
-          },
-          role: {
-            es: "Arte",
-            en: "Art",
-          },
-        },
-        {
-          name: {
-            es: "Rodrigo López-Salazar",
-          },
-          role: {
-            es: "Diseño y Level Design",
-            en: "Design & Level Design",
-          },
-        },
-        {
-          name: {
-            es: "Pablo Manuel Martín",
-          },
-          role: {
-            es: "Programación",
-            en: "Programming",
-          },
-        },
-        {
-          name: {
-            es: "Pablo Menéndez-Morán",
-          },
-          role: {
-            es: "Diseño de Narrativa",
-            en: "Narrative Design",
-          },
-        },
-      ],
-    },
-    summary: {
-      paragraphs: [
-        {
-          es: "Bugged Out es una aventura narrativa en tercera persona que combina la estética del cine noir con un mundo de insectos antropomórficos. En una ciudad corrupta y decadente, el jugador se adentra en una investigación marcada por la intriga, los dilemas morales y una lucha constante por la supervivencia a través de la exploración y los interrogatorios.",
-          en: "Bugged Out is a third-person narrative adventure blending film noir aesthetics with an anthropomorphic insect world. Set in a decaying city, players dive into an investigation defined by moral dilemmas, clues, and survival.",
-        },
-        {
-          es: "El objetivo principal del diseño fue fusionar mecánicas de investigación clásica con un ritmo cinematográfico, asegurando que cada elección del jugador altere de forma orgánica la tensión de los diálogos y la percepción de los personajes.",
-          en: "The core design goal was blending classic investigation mechanics with a cinematic pace, ensuring player choices organically shift dialogue tension and character perception.",
-        },
-      ],
-      details: [
-        {
-          label: {
-            es: "Género",
-            en: "Genre",
-          },
-          value: {
-            es: "Aventura Narrativa / Noir",
-            en: "Narrative Adventure / Noir",
-          },
-        },
-        {
-          label: {
-            es: "Motor",
-            en: "Engine",
-          },
-          value: {
-            es: "Unreal Engine 5",
-            en: "Unreal Engine 5",
-          },
-        },
-        {
-          label: {
-            es: "Estado",
-            en: "Status",
-          },
-          value: {
-            es: "En desarrollo activo",
-            en: "In active development",
-          },
-        },
-      ],
-    },
-    gallery: [
-      {
-        src: "Imagenes/Juegos/Bugged Out/Presentacion MIG.gif",
-        caption: { es: "Presentación y atmósfera general", en: "Presentation and overall atmosphere" },
-      },
-      {
-        src: "Imagenes/Juegos/Bugged Out/Interrogar.gif",
-        caption: { es: "Mecánica de interrogatorios y pistas", en: "Interrogation and clue mechanics" },
-      },
-      {
-        src: "Imagenes/Juegos/Bugged Out/Movimiento y ambiente.gif",
-        caption: { es: "Exploración de escenarios urbanos", en: "Urban environment exploration" },
-      },
-      {
-        src: "Imagenes/Juegos/Bugged Out/Noctrium.gif",
-        caption: { es: "Diseño de iluminación y tono noir", en: "Lighting design and noir tone" },
-      },
-    ],
-    galleryIntro: {
-      es: "Escenas de la ciudad noir y del proceso de investigación: interrogatorios, exploración y decisiones visuales.",
-      en: "Scenes from the noir city and investigation process: interrogations, exploration and visual decisions.",
-    },
-    contributions: [
-      {
-        title: {
-          es: "Estructura de diálogos y ramas narrativas",
-          en: "Dialogue tree & narrative branching",
-        },
-        text: {
-          es: "Diseñé el árbol de decisiones de los interrogatorios para que el jugador no solo obtenga información, sino que gestione la presión emocional del sospechoso, afectando directamente al flujo de la investigación.",
-          en: "Designed the interrogation choice tree so players manage the suspect's emotional pressure while gathering intel, directly impacting the investigation flow.",
-        },
-        image: "",
-        imageAlt: {
-          es: "Esquema del sistema de diálogos",
-          en: "Dialogue system flowchart",
-        },
-      },
-      {
-        title: {
-          es: "Integración jugable de la narrativa ambiental",
-          en: "Environmental storytelling integration",
-        },
-        text: {
-          es: "Colaboré estrechamente con el equipo de Level Design para posicionar pistas visuales y elementos estéticos que refuercen la atmósfera de corrupción sin saturar la interfaz del usuario.",
-          en: "Worked closely with Level Design to place visual clues and atmospheric props reinforcing the corruption theme without cluttering the UI.",
-        },
-        image: "",
-        imageAlt: {
-          es: "Diseño de escenarios y pistas",
-          en: "Level design and clues",
-        },
-      },
-    ],
-    learned: {
-      text: {
-        es: "Este proyecto me enseñó la importancia de validar las ramas narrativas mediante playtesting temprano. Comprendí que un guion complejo no sirve de nada si el feedback visual del jugador no es inmediato.",
-        en: "This project taught me the importance of validating narrative branches through early playtesting. I learned complex writing fails if player visual feedback isn't immediate.",
-      },
-      points: [
-        {
-          es: "Equilibrar la cantidad de texto con la interactividad directa.",
-          en: "Balancing text quantity with direct interactivity.",
-        },
-        {
-          es: "Diseñar árboles de decisión legibles para el equipo de programación.",
-          en: "Designing readable decision trees for programmers.",
-        },
-        {
-          es: "Coordinar tono visual y progresión de la investigación.",
-          en: "Coordinating visual tone and investigation progression.",
-        },
-      ],
-    },
-    visual: "visual-1",
-  },
-  {
-    slug: "Videojuego ARG",
-    caseStyle: "hotel",
-    published: true,
-    title: {
-      es: "Hotel Alighieri",
-      en: "Hotel Alighieri",
-    },
-    type: {
-      es: "Videojuego con elementos ARG",
-      en: "Video game with ARG elements",
-    },
-    date: {
-      es: "2025",
-      en: "2025",
-    },
-    status: {
-      es: "Demo Publicada",
-      en: "Published Demo",
-    },
-    description: {
-      es: "Experiencia de terror psicológico y supervivencia que integra mecánicas de realidad alternativa (ARG).",
-      en: "Psychological horror and survival experience integrating Alternate Reality Gaming (ARG) mechanics.",
-    },
-    role: {
-      es: "Lead Designer & Lead Programmer",
-      en: "Lead Designer & Lead Programmer",
-    },
-    tools: {
-      es: "Unreal Engine",
-      en: "Unreal Engine",
-    },
-    image: "",
-    video: "Imagenes/Juegos/Hotel Alighieri/Presentación Hotel Alighieri.mp4",
-    cardImage: "Imagenes/Juegos/Hotel Alighieri/Hotel alighieri.jpg",
-    cardVideo: "Imagenes/Juegos/Hotel Alighieri/Hotel alighieri.jpg",
-    website: {
-      enabled: true,
-      url: "https://bloodmoons-studios.itch.io/hotel-alighieri",
-      label: {
-        es: "Visitar la página del juego",
-        en: "Visit the game website",
-      },
-    },
-    theme: {
-      primary: "#30302c",
-      deep: "#0e0505",
-      accent: "#c6d30f",
-      secondary: "#8e0000",
-      glow: "rgba(255, 7, 7, 0.16)",
-      grid: "rgba(247, 247, 236, 0.08)",
-      radius: "20px",
-    },
-    team: {
-      name: {
-        es: "BloodMoon Studios",
-      },
-      members: [
-        {
-          name: {
-            es: "Pablo Menéndez-Morán",
-          },
-          role: {
-            es: "Lead Design & Lead Programming",
-            en: "Lead Design & Lead Programming",
-          },
-        },
-      ],
-    },
-    summary: {
-      paragraphs: [
-        {
-          es: "Hotel Alighieri propone una atmósfera opresiva donde el terror psicológico se entrelaza con enigmas externos al propio ejecutable del juego (elementos ARG). El jugador debe recopilar códigos, audios y pistas que trascienden la pantalla para avanzar en la narrativa.",
-          en: "Hotel Alighieri creates an oppressive atmosphere intertwining psychological horror with puzzles extending outside the game executable (ARG elements). Players gather codes, audio logs, and clues transcending the screen.",
-        },
-        {
-          es: "El planteamiento principal consistió en validar cómo la tensión jugable se multiplica cuando el entorno digital del jugador se convierte de forma sutil en parte del misterio.",
-          en: "The core approach was validating how gameplay tension multiplies when the player's digital environment subtly becomes part of the mystery.",
-        },
-      ],
-      details: [
-        {
-          label: {
-            es: "Género",
-            en: "Genre",
-          },
-          value: {
-            es: "Terror psicológico / ARG",
-            en: "Psychological Horror / ARG",
-          },
-        },
-        {
-          label: {
-            es: "Motor",
-            en: "Engine",
-          },
-          value: {
-            es: "Unreal Engine",
-            en: "Unreal Engine",
-          },
-        },
-        {
-          label: {
-            es: "Estado",
-            en: "Status",
-          },
-          value: {
-            es: "Demo Pública en Itch.io",
-            en: "Public Demo on Itch.io",
-          },
-        },
-      ],
-    },
-    gallery: [],
-    contributions: [
-      {
-        title: {
-          es: "Diseño de sistemas de puzles cruzados",
-          en: "Cross-media puzzle system design",
-        },
-        text: {
-          es: "Programé e implementé la lógica de conexión entre los eventos dentro del juego y los archivos externos necesarios para resolver los misterios del hotel.",
-          en: "Programmed and implemented the connection logic between in-game events and external files required to solve the hotel's mysteries.",
-        },
-        image: "",
-        imageAlt: {
-          es: "Arquitectura del puzle",
-          en: "Puzzle architecture",
-        },
-      },
-      {
-        title: {
-          es: "Dirección de ritmo y tensión atmosférica",
-          en: "Pacing and atmospheric tension direction",
-        },
-        text: {
-          es: "Ajusté los tiempos de aparición de estímulos sonoros y visuales para mantener al jugador en un estado constante de alerta sin caer en sobresaltos vacíos.",
-          en: "Tuned the timing of audio and visual stimuli to keep players in constant suspense without relying on empty jump scares.",
-        },
-        image: "",
-        imageAlt: {
-          es: "Control de ritmo y terror",
-          en: "Pacing and horror control",
-        },
-      },
-    ],
-    learned: {
-      text: {
-        es: "Aprendí a gestionar las expectativas del jugador en proyectos conceptualmente ambiciosos y la importancia de guiar sutilmente sin romper la inmersión del terror.",
-        en: "I learned to manage player expectations in conceptually ambitious projects and the importance of subtle guidance without breaking horror immersion.",
-      },
-      points: [
-        {
-          es: "Diseñar pistas externas claras pero crípticas.",
-          en: "Designing clear yet cryptic external clues.",
-        },
-        {
-          es: "Programación orientada a sistemas modulares de terror en Unreal.",
-          en: "Modular horror systems programming in Unreal.",
-        },
-        {
-          es: "Análisis de telemetría de jugadores en demos públicas.",
-          en: "Analyzing player telemetry in public demos.",
-        },
-      ],
-    },
-    visual: "visual-2",
-  },
-  {
-    slug: "proyecto-colaborativo",
-    caseStyle: "arena",
-    published: true,
-    title: {
-      es: "Slap League",
-      en: "Slap League",
-    },
-    type: {
-      es: "Videojuego en equipo",
-      en: "Team video game",
-    },
-    date: {
-      es: "Añadir fecha",
-      en: "Add date",
-    },
-    status: {
-      es: "Añadir proyecto real",
-      en: "Add real project",
-    },
-    description: {
-      es: "Explica qué necesitaba el equipo y qué parte concreta asumiste para que el proyecto avanzara.",
-      en: "Explain what the team needed and which specific part you took on to move the project forward.",
-    },
-    role: {
-      es: "Añadir tu rol",
-      en: "Add your role",
-    },
-    tools: {
-      es: "Añadir motor y herramientas",
-      en: "Add engine and tools",
-    },
-    image: "",
-    video: "",
-    cardImage: "",
-    cardVideo: "",
-    website: {
-      enabled: true,
-      url: "",
-      label: {
-        es: "Visitar la página del juego",
-        en: "Visit the game website",
-      },
-    },
-    theme: {
-      primary: "#2e625b",
-      deep: "#111820",
-      accent: "#b8d96b",
-      secondary: "#ff6b4a",
-      glow: "rgba(184, 217, 107, 0.14)",
-      grid: "rgba(247, 243, 236, 0.08)",
-      radius: "20px",
-    },
-    team: {
-      name: {
-        es: "Añadir nombre del equipo",
-        en: "Add team name",
-      },
-      members: [
-        {
-          name: {
-            es: "Nombre del integrante 1",
-            en: "Member name 1",
-          },
-          role: {
-            es: "Puesto del integrante 1",
-            en: "Member role 1",
-          },
-        },
-        {
-          name: {
-            es: "Nombre del integrante 2",
-            en: "Member name 2",
-          },
-          role: {
-            es: "Puesto del integrante 2",
-            en: "Member role 2",
-          },
-        },
-      ],
-    },
-    summary: {
-      paragraphs: [
-        {
-          es: "Presenta el equipo, el encargo y el objetivo común del proyecto.",
-          en: "Introduce the team, brief and shared goal.",
-        },
-        {
-          es: "Explica qué necesitaba la experiencia para funcionar y dónde encajaba tu responsabilidad.",
-          en: "Explain what the experience needed to work and where your responsibility fitted in.",
-        },
-      ],
-      details: [
-        {
-          label: {
-            es: "Motor / herramientas",
-            en: "Engine / tools",
-          },
-          value: {
-            es: "Añadir herramientas",
-            en: "Add tools",
-          },
-        },
-        {
-          label: {
-            es: "Equipo",
-            en: "Team",
-          },
-          value: {
-            es: "Añadir equipo",
-            en: "Add team",
-          },
-        },
-        {
-          label: {
-            es: "Estado",
-            en: "Status",
-          },
-          value: {
-            es: "Completado",
-            en: "Completed",
-          },
-        },
-      ],
-    },
-  },
-  {
-    slug: "Juego de cartas ",
-    caseStyle: "cards",
-    published: true,
-    title: {
-      es: "Cabras Locas",
-      en: "Cabras Locas",
-    },
-    type: {
-      es: "Juego de cartas",
-      en: "Card game",
-    },
-    date: {
-      es: "Añadir fecha",
-      en: "Add date",
-    },
-    status: {
-      es: "Añadir proyecto real",
-      en: "Add real project",
-    },
-    description: {
-      es: "Explica qué necesitaba el equipo y qué parte concreta asumiste para que el proyecto avanzara.",
-      en: "Explain what the team needed and which specific part you took on to move the project forward.",
-    },
-    role: {
-      es: "Añadir tu rol",
-      en: "Add your role",
-    },
-    tools: {
-      es: "Añadir motor y herramientas",
-      en: "Add engine and tools",
-    },
-    image: "",
-    video: "",
-    cardImage: "",
-    cardVideo: "",
-    website: {
-      enabled: true,
-      url: "",
-      label: {
-        es: "Visitar la página del juego",
-        en: "Visit the game website",
-      },
-    },
-    theme: {
-      primary: "#2e625b",
-      deep: "#111820",
-      accent: "#b8d96b",
-      secondary: "#ff6b4a",
-      glow: "rgba(184, 217, 107, 0.14)",
-      grid: "rgba(247, 243, 236, 0.08)",
-      radius: "20px",
-    },
-    team: {
-      name: {
-        es: "Añadir nombre del equipo",
-        en: "Add team name",
-      },
-      members: [
-        {
-          name: {
-            es: "Nombre del integrante 1",
-            en: "Member name 1",
-          },
-          role: {
-            es: "Puesto del integrante 1",
-            en: "Member role 1",
-          },
-        },
-        {
-          name: {
-            es: "Nombre del integrante 2",
-            en: "Member name 2",
-          },
-          role: {
-            es: "Puesto del integrante 2",
-            en: "Member role 2",
-          },
-        },
-      ],
-    },
-    summary: {
-      paragraphs: [
-        {
-          es: "Presenta el equipo, el encargo y el objetivo común del proyecto.",
-          en: "Introduce the team, brief and shared goal.",
-        },
-        {
-          es: "Explica qué necesitaba la experiencia para funcionar y dónde encajaba tu responsabilidad.",
-          en: "Explain what the experience needed to work and where your responsibility fitted in.",
-        },
-      ],
-      details: [
-        {
-          label: {
-            es: "Motor / herramientas",
-            en: "Engine / tools",
-          },
-          value: {
-            es: "Añadir herramientas",
-            en: "Add tools",
-          },
-        },
-        {
-          label: {
-            es: "Equipo",
-            en: "Team",
-          },
-          value: {
-            es: "Añadir equipo",
-            en: "Add team",
-          },
-        },
-        {
-          label: {
-            es: "Estado",
-            en: "Status",
-          },
-          value: {
-            es: "Completado",
-            en: "Completed",
-          },
-        },
-      ],
-    },
-  },
-];
+  const ensure = () => {
+    if (!enabled) return null;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!context) {
+      context = new AudioCtor();
+      master = context.createGain();
+      master.gain.value = prefersQuiet() ? 0.018 : 0.035;
+      master.connect(context.destination);
+    }
+    if (context.state === "suspended") context.resume();
+    return context;
+  };
 
-// 06. DATOS — DOCUMENTOS: catálogo que alimenta filtros y modales.
-const documents = [
-  {
-    title: {
-      es: "GDD de diseño de juego",
-      en: "Game design document",
-    },
-    project: {
-      es: "Proyecto principal",
-      en: "Main project",
-    },
-    category: "gameplay",
-    label: {
-      es: "GAMEPLAY",
-      en: "GAMEPLAY",
-    },
-    format: "PDF",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Documento para explicar el contexto, las reglas principales, el objetivo de diseño y las decisiones que convierten una idea en una experiencia jugable.",
-      en: "A document explaining the context, core rules, design goal and decisions that turn an idea into a playable experience.",
-    },
-    image: "Imagenes/Habilidades/Diseño de videojuegos.gif",
-    url: "",
-  },
-  {
-    title: {
-      es: "Sistema y progresión",
-      en: "Systems and progression",
-    },
-    project: {
-      es: "Sistema interactivo",
-      en: "Interactive system",
-    },
-    category: "systems",
-    label: {
-      es: "SISTEMAS",
-      en: "SYSTEMS",
-    },
-    format: "PDF / XLSX",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Una plantilla para documentar variables, estados, recursos, progresión y relaciones entre sistemas sin perder de vista la experiencia del jugador.",
-      en: "A framework for documenting variables, states, resources, progression and system relationships while keeping the player experience in focus.",
-    },
-    image: "Imagenes/Habilidades/Programacion.jpg",
-    url: "",
-  },
-  {
-    title: {
-      es: "Flujo UX / UI",
-      en: "UX / UI flow",
-    },
-    project: {
-      es: "Interfaz en contexto",
-      en: "Interface in context",
-    },
-    category: "ux",
-    label: {
-      es: "UX / UI",
-      en: "UX / UI",
-    },
-    format: "PDF / FIGMA",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Un documento para conectar objetivos del jugador, arquitectura de información, wireframes y decisiones visuales antes de implementar una interfaz.",
-      en: "A document connecting player goals, information architecture, wireframes and visual decisions before implementing an interface.",
-    },
-    image: "Imagenes/Habilidades/Aplicaciones/Figma-logo.svg.png",
-    url: "",
-  },
-  {
-    title: {
-      es: "Análisis y aprendizajes",
-      en: "Analysis and learnings",
-    },
-    project: {
-      es: "Investigación de diseño",
-      en: "Design research",
-    },
-    category: "research",
-    label: {
-      es: "INVESTIGACIÓN",
-      en: "RESEARCH",
-    },
-    format: "PDF",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Análisis de referencias y pruebas para entender qué funciona, qué falla y qué decisiones merece la pena llevar a un prototipo.",
-      en: "Reference analysis and testing to understand what works, what fails and which decisions are worth taking into a prototype.",
-    },
-    image: "Imagenes/Habilidades/Inteligencia Artificial.png",
-    url: "",
-  },
-  {
-    title: {
-      es: "Movimiento y cámara",
-      en: "Movement and camera",
-    },
-    project: {
-      es: "Prototipo de mecánica",
-      en: "Mechanic prototype",
-    },
-    category: "research",
-    label: {
-      es: "EXPERIMENTO",
-      en: "EXPERIMENT",
-    },
-    format: "GIF / PROTOTIPO",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Una prueba pequeña para estudiar cómo el ritmo del movimiento cambia la lectura de un nivel.",
-      en: "A small test exploring how movement rhythm changes the way a level is read.",
-    },
-    image: "/manus-storage/skill-design_b9258bcc.png",
-    url: "",
-  },
-  {
-    title: {
-      es: "Interfaz en contexto",
-      en: "Interface in context",
-    },
-    project: {
-      es: "Experimento UX",
-      en: "UX experiment",
-    },
-    category: "research",
-    label: {
-      es: "EXPERIMENTO",
-      en: "EXPERIMENT",
-    },
-    format: "GIF / UX",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Una exploración de cómo presentar información sin interrumpir la atención del jugador.",
-      en: "An exploration of how to present information without interrupting the player's attention.",
-    },
-    image: "/manus-storage/skill-art_a485fde1.png",
-    url: "",
-  },
-  {
-    title: {
-      es: "Idea en 48 horas",
-      en: "An idea in 48 hours",
-    },
-    project: {
-      es: "Game jam",
-      en: "Game jam",
-    },
-    category: "research",
-    label: {
-      es: "EXPERIMENTO",
-      en: "EXPERIMENT",
-    },
-    format: "GIF / GAME JAM",
-    year: "2026",
-    languages: "ES / EN",
-    description: {
-      es: "Un experimento breve para aprender qué decisiones sobreviven cuando el tiempo obliga a priorizar.",
-      en: "A short experiment to learn which decisions survive when time forces prioritisation.",
-    },
-    image: "/manus-storage/skill-programming_69e5ebc9.png",
-    url: "",
-  },
-];
+  /* --- Primitivas: tono con barrido, ruido filtrado y arpegio --- */
+  let unlocked = false;
+  ["pointerdown", "keydown", "touchstart"].forEach((name) =>
+    window.addEventListener(name, () => { unlocked = true; }, { capture: true, passive: true }),
+  );
 
-// 07. DATOS — EXPERIENCIA: formación, trayectoria y aprendizajes.
-const experiences = [
-  {
-    title: {
-      es: "Diseño y Desarrollo de Videojuegos y Entornos Virtuales",
-      en: "Game Design and Virtual Environments",
-    },
-    organization: "UDIT",
-    date: "2022 — 2026",
-    image:
-      "Imagenes/Experiencia/Diseño y desarrollo de videojuegos y entornos virtuales.jpg",
-    description: {
-      es: "Durante mi formación en Diseño y Desarrollo de Videojuegos en UDIT, me especializo en la rama de Diseño, aprendiendo a desarrollar videojuegos desde la conceptualización de una idea hasta su implementación. Trabajo en la creación de mecánicas, niveles, sistemas de juego y experiencias centradas en el jugador, colaborando con perfiles de programación y arte para desarrollar proyectos completos.",
-      en: "During my Game Design and Development studies at UDIT, I specialise in the Design pathway, learning to develop games from the conceptualisation of an idea through to implementation. I work on mechanics, levels, game systems and player-centred experiences, collaborating with programming and art profiles to develop complete projects.",
-    },
-    areas: {
-      es: [
-        "Diseño de mecánicas y sistemas de juego.",
-        "Diseño y planificación de niveles y mapas.",
-        "Creación de prototipos y pruebas de gameplay.",
-        "Diseño de narrativa y experiencias interactivas.",
-        "Conceptualización y diseño visual de videojuegos.",
-        "Diseño centrado en la experiencia del jugador.",
-        "Desarrollo y documentación de ideas y conceptos.",
-        "Trabajo en equipos multidisciplinares.",
-        "Uso de Unity y Unreal Engine.",
-        "Iteración y mejora a partir de pruebas y feedback.",
-        "Desarrollo de proyectos prácticos y trabajos en equipo.",
-      ],
-      en: [
-        "Game mechanics and systems design.",
-        "Level and map design and planning.",
-        "Prototype creation and gameplay testing.",
-        "Narrative design and interactive experiences.",
-        "Game visual conceptualisation and design.",
-        "Player experience-centred design.",
-        "Development and documentation of ideas and concepts.",
-        "Multidisciplinary teamwork.",
-        "Using Unity and Unreal Engine.",
-        "Iteration and improvement through testing and feedback.",
-        "Practical projects and collaborative work.",
-      ],
-    },
-    learned: {
-      es: "Esta formación me ha permitido construir una base sólida para diseñar experiencias jugables y trabajar dentro de equipos de desarrollo.",
-      en: "This training has given me a strong foundation for designing playable experiences and working within development teams.",
-    },
-    learnedPoints: {
-      es: [
-        "Convertir ideas abstractas en prototipos jugables.",
-        "Justificar decisiones de diseño mediante pruebas.",
-        "Analizar el comportamiento y la experiencia del jugador.",
-        "Colaborar con perfiles de programación y arte.",
-        "Iterar y mejorar un proyecto a partir del feedback.",
-      ],
-      en: [
-        "Turning abstract ideas into playable prototypes.",
-        "Supporting design decisions through testing.",
-        "Analysing player behaviour and experience.",
-        "Collaborating with programming and art profiles.",
-        "Iterating and improving a project through feedback.",
-      ],
-    },
-  },
-  {
-    title: {
-      es: "Curso básico de Inteligencia Artificial Aplicada",
-      en: "Basic Applied Artificial Intelligence Course",
-    },
-    organization: "UDIT",
-    date: "2024 — 2025",
-    image: "Imagenes/Experiencia/IA basico.jpg",
-    description: {
-      es: "Durante este curso en UDIT me introduje en los fundamentos de la Inteligencia Artificial Aplicada y exploré cómo puede incorporarse de forma responsable a procesos creativos, de investigación y de desarrollo de proyectos.",
-      en: "During this course at UDIT, I was introduced to the fundamentals of Applied Artificial Intelligence and explored how it can be responsibly integrated into creative, research and project development processes.",
-    },
-    areas: {
-      es: [
-        "Fundamentos de Inteligencia Artificial y Machine Learning.",
-        "Comprensión de los principales tipos de herramientas de IA.",
-        "Diseño y optimización de prompts.",
-        "Generación y exploración de ideas creativas.",
-        "Análisis y síntesis de información.",
-        "Aplicación de IA a procesos de investigación.",
-        "Automatización de tareas repetitivas.",
-        "Evaluación crítica de resultados generados.",
-        "Uso responsable y ético de la Inteligencia Artificial.",
-        "Integración de herramientas de IA en proyectos.",
-      ],
-      en: [
-        "Artificial Intelligence and Machine Learning fundamentals.",
-        "Understanding the main types of AI tools.",
-        "Prompt design and optimisation.",
-        "Creative idea generation and exploration.",
-        "Information analysis and synthesis.",
-        "Applying AI to research processes.",
-        "Automating repetitive tasks.",
-        "Critical evaluation of generated results.",
-        "Responsible and ethical use of AI.",
-        "Integrating AI tools into projects.",
-      ],
-    },
-    learned: {
-      es: "El curso me ayudó a entender la IA como una herramienta de apoyo que necesita criterio, revisión y una intención clara.",
-      en: "The course helped me understand AI as a support tool that requires judgement, review and a clear intention.",
-    },
-    learnedPoints: {
-      es: [
-        "Investigar y comparar herramientas según cada necesidad.",
-        "Formular preguntas y prompts más precisos.",
-        "Revisar los resultados antes de utilizarlos.",
-        "Detectar limitaciones y posibles errores.",
-        "Aplicar la IA de forma responsable en procesos creativos.",
-      ],
-      en: [
-        "Researching and comparing tools according to each need.",
-        "Formulating more precise questions and prompts.",
-        "Reviewing results before using them.",
-        "Detecting limitations and possible errors.",
-        "Applying AI responsibly in creative processes.",
-      ],
-    },
-  },
-  {
-    title: {
-      es: "Curso intermedio de Inteligencia Artificial Aplicada",
-      en: "Intermediate Applied Artificial Intelligence Course",
-    },
-    organization: "UDIT",
-    date: "2025 — 2026",
-    image: "Imagenes/Experiencia/IA intermedio.jpg",
-    description: {
-      es: "En el curso intermedio profundicé en el uso práctico de herramientas de Inteligencia Artificial para apoyar el análisis, la automatización y la toma de decisiones dentro de proyectos creativos y tecnológicos.",
-      en: "In the intermediate course, I deepened my practical use of Artificial Intelligence tools to support analysis, automation and decision-making within creative and technological projects.",
-    },
-    areas: {
-      es: [
-        "Creación de prompts más precisos y estructurados.",
-        "Diseño de flujos de trabajo asistidos por IA.",
-        "Automatización y optimización de procesos.",
-        "Análisis, clasificación e interpretación de datos.",
-        "Comparación y selección de herramientas.",
-        "Aplicación de IA a la documentación de proyectos.",
-        "Apoyo a la ideación y al desarrollo de conceptos.",
-        "Revisión y validación de resultados.",
-        "Identificación de errores, sesgos y limitaciones.",
-        "Integración de la IA manteniendo el criterio humano.",
-      ],
-      en: [
-        "Creating more precise and structured prompts.",
-        "Designing AI-assisted workflows.",
-        "Process automation and optimisation.",
-        "Data analysis, classification and interpretation.",
-        "Comparing and selecting tools.",
-        "Applying AI to project documentation.",
-        "Supporting ideation and concept development.",
-        "Reviewing and validating results.",
-        "Identifying errors, bias and limitations.",
-        "Integrating AI while keeping human judgement.",
-      ],
-    },
-    learned: {
-      es: "La experiencia me enseñó a combinar automatización y análisis sin perder la intención humana ni el control sobre las decisiones del proyecto.",
-      en: "The experience taught me to combine automation and analysis without losing human intent or control over project decisions.",
-    },
-    learnedPoints: {
-      es: [
-        "Diseñar flujos de trabajo asistidos por IA.",
-        "Automatizar tareas repetitivas y optimizar procesos.",
-        "Analizar datos para apoyar decisiones.",
-        "Validar los resultados antes de incorporarlos.",
-        "Mantener el criterio humano en todo el proceso.",
-      ],
-      en: [
-        "Designing AI-assisted workflows.",
-        "Automating repetitive tasks and optimising processes.",
-        "Analysing data to support decisions.",
-        "Validating results before incorporating them.",
-        "Keeping human judgement throughout the process.",
-      ],
-    },
-  },
-  {
-    title: {
-      es: "Prácticas diseñando Escape Rooms",
-      en: "Escape Room Design Internship",
-    },
-    organization: "Icarus Escape",
-    date: "2024 — 2025",
-    image: "Imagenes/Experiencia/Icarus Escape.jpg",
-    description: {
-      es: "Durante mis prácticas en Icarus Escape participé en el diseño de experiencias de escape room, trabajando en retos, recorridos y momentos de descubrimiento pensados para grupos de jugadores reales.",
-      en: "During my internship at Icarus Escape, I contributed to the design of escape room experiences, working on puzzles, flows and moments of discovery designed for real groups of players.",
-    },
-    areas: {
-      es: [
-        "Diseño de retos y puzles físicos.",
-        "Creación de recorridos y secuencias de juego.",
-        "Diseño de pistas y sistemas de descubrimiento.",
-        "Equilibrado de dificultad y ritmo.",
-        "Observación del comportamiento de los jugadores.",
-        "Pruebas de juego con usuarios reales.",
-        "Iteración a partir de feedback y resultados.",
-        "Diseño de experiencias colaborativas.",
-        "Comunicación de ideas dentro de un equipo.",
-        "Adaptación de retos a distintos perfiles de jugador.",
-      ],
-      en: [
-        "Physical puzzle and challenge design.",
-        "Creating game flows and sequences.",
-        "Designing clues and discovery systems.",
-        "Balancing difficulty and pacing.",
-        "Observing player behaviour.",
-        "Playtesting with real users.",
-        "Iterating from feedback and results.",
-        "Designing collaborative experiences.",
-        "Communicating ideas within a team.",
-        "Adapting challenges to different player profiles.",
-      ],
-    },
-    learned: {
-      es: "Las prácticas me enseñaron a diseñar para personas reales, observar sus reacciones y convertir ese feedback en mejoras concretas.",
-      en: "The internship taught me to design for real people, observe their reactions and turn that feedback into concrete improvements.",
-    },
-    learnedPoints: {
-      es: [
-        "Diseñar retos claros, estimulantes y colaborativos.",
-        "Ajustar la dificultad y el ritmo de una experiencia.",
-        "Observar cómo las personas interpretan las pistas.",
-        "Detectar problemas mediante pruebas con usuarios reales.",
-        "Comunicar ideas de forma clara dentro de un equipo.",
-      ],
-      en: [
-        "Designing clear, engaging and collaborative challenges.",
-        "Adjusting the difficulty and pacing of an experience.",
-        "Observing how people interpret clues.",
-        "Finding problems through testing with real users.",
-        "Communicating ideas clearly within a team.",
-      ],
-    },
-  },
-];
+  // Refuerzo exclusivo para los efectos temáticos nuevos; los clics de interfaz mantienen su volumen.
+  const THEMATIC_VOLUME = 1.8;
 
-// 08. TEXTOS DEL SITIO: etiquetas estáticas traducibles.
-const siteCopy = {
-  metaDescription: {
-    es: "Portfolio de Pablo Menéndez-Morán, diseñador de videojuegos especializado en narrativa y sistemas.",
-    en: "Portfolio of Pablo Menéndez-Morán, game designer focused on narrative and systems.",
-  },
-  nav: {
-    about: {
-      es: "Sobre mí",
-      en: "About me",
-    },
-    skills: {
-      es: "Habilidades",
-      en: "Skills",
-    },
-    projects: {
-      es: "Proyectos",
-      en: "Projects",
-    },
-    documents: {
-      es: "Investigación",
-      en: "Research",
-    },
-    awards: {
-      es: "Reconocimientos",
-      en: "Recognition",
-    },
-    experience: {
-      es: "Experiencia",
-      en: "Experience",
-    },
-    contact: {
-      es: "Contacto ↗",
-      en: "Contact ↗",
-    },
-  },
-  hero: {
-    eyebrow: {
-      es: "Diseñador de videojuegos · narrativa y sistemas",
-      en: "Game designer · narrative and systems",
-    },
-    title: {
-      es: "Diseñar es<br><em>entender más allá</em><br>de lo que se ve.",
-      en: "To design is<br><em>to understand beyond</em><br> what is visible.",
-    },
-    lede: {
-      es: "Diseño experiencias jugables centradas en la narrativa y los sistemas. Convierto ideas en prototipos y las refino mediante pruebas y feedback.",
-      en: "I design playable experiences focused on narrative and systems. I turn ideas into prototypes, test them and refine them through feedback.",
-    },
-    button: {
-      es: "Ver proyectos →",
-      en: "View projects →",
-    },
-  },
-  about: {
-    eyebrow: {
-      es: "Sobre mí",
-      en: "About me",
-    },
-    title: {
-      es: "Diseñar es <br><em>hacer preguntas.</em>",
-      en: "Design is <br><em>asking questions.</em>",
-    },
-    stats: {
-      projects: {
-        label: { es: "Proyectos", en: "Projects" },
-        detail: { es: "Publicados y jugables", en: "Published and playable" },
-      },
-      awards: {
-        label: { es: "Reconocimientos", en: "Awards" },
-        detail: { es: "Premios y menciones", en: "Awards and mentions" },
-      },
-      languages: {
-        label: { es: "Idiomas", en: "Languages" },
-        detail: { es: "Español nativo · Inglés C1", en: "Native Spanish · English C1" },
-      },
-    },
-    character: {
-      status: {
-        es: "ONLINE · DISPONIBLE PARA PROYECTOS",
-        en: "ONLINE · AVAILABLE FOR PROJECTS",
-      },
-      role: {
-        es: "Diseñador de videojuegos · narrativa y sistemas",
-        en: "Game designer · narrative and systems",
-      },
-      profile: {
-        es: "Me muevo entre el diseño, el arte y el código porque muchas veces una buena idea no se entiende hasta que se puede tocar. Ahí es donde más disfruto: convirtiendo preguntas en prototipos.",
-        en: "I work between design, art, and code because a good idea is often not understood until it can be touched. That is where I find the most enjoyment: turning questions into prototypes.",
-      },
-      profileTwo: {
-        es: "Mi forma de trabajar es empezar por una pregunta, construir algo pequeño, probarlo con alguien y ajustar según el feedback. Me gusta colaborar con equipos que quieran hacer juegos con una voz propia.",
-        en: "My way of working is to start with a question, build something small, put it in someone’s hands and refine it through feedback. I enjoy collaborating with teams who want to make games with a voice of their own.",
-      },
-      focusLabel: { es: "Elige tu enfoque", en: "Choose your focus" },
-      attributesLabel: { es: "Afinidad", en: "Affinity" },
-      passivesLabel: { es: "Habilidades pasivas", en: "Passive abilities" },
-      focuses: [
-        {
-          id: "narrative",
-          icon: "story",
-          accent: "#ff6b4a",
-          soft: "rgba(255, 107, 74, 0.12)",
-          name: { es: "Narrativa", en: "Narrative" },
-          tagline: { es: "Historia y mundo", en: "Story and world" },
-          text: {
-            es: "Diseño personajes, diálogos y reglas del mundo para que la historia explique el sistema.",
-            en: "I design characters, dialogue and world rules so the story explains the system.",
-          },
-          core: ["narrative", "visual"],
-          affinity: { narrative: 10, systems: 7, prototyping: 7, ux: 8, programming: 5, visual: 9 },
-        },
-        {
-          id: "systems",
-          icon: "systems",
-          accent: "#b8d96b",
-          soft: "rgba(184, 217, 107, 0.12)",
-          name: { es: "Sistemas", en: "Systems" },
-          tagline: { es: "Reglas y ritmo", en: "Rules and pacing" },
-          text: {
-            es: "Diseño las reglas que hacen que una decisión importe: progresión, ritmo y feedback.",
-            en: "I design the rules that make a decision matter: progression, pacing and feedback.",
-          },
-          core: ["systems", "prototyping"],
-          affinity: { narrative: 7, systems: 10, prototyping: 9, ux: 8, programming: 7, visual: 6 },
-        },
-        {
-          id: "prototype",
-          icon: "prototype",
-          accent: "#7cc7ff",
-          soft: "rgba(124, 199, 255, 0.12)",
-          name: { es: "Prototipo", en: "Prototype" },
-          tagline: { es: "Prototipado, UX/UI y pruebas", en: "Prototyping, UX/UI and testing" },
-          text: {
-            es: "Convierto flujos e interfaces en prototipos, los pruebo con personas y los ajusto.",
-            en: "I turn flows and interfaces into prototypes, test them with people and refine them.",
-          },
-          core: ["prototyping", "ux", "programming"],
-          affinity: { narrative: 6, systems: 8, prototyping: 10, ux: 8, programming: 8, visual: 6 },
-        },
-      ],
-      attributes: [
-        { id: "narrative", name: { es: "Diseño narrativo", en: "Narrative design" }, detail: { es: "Historias · diálogos · mundos", en: "Stories · dialogue · worlds" } },
-        { id: "systems", name: { es: "Diseño de sistemas", en: "Systems design" }, detail: { es: "Reglas · progresión · ritmo", en: "Rules · progression · pacing" } },
-        { id: "prototyping", name: { es: "Prototipado", en: "Prototyping" }, detail: { es: "Probar · iterar · validar", en: "Test · iterate · validate" } },
-        { id: "ux", name: { es: "UX / UI", en: "UX / UI" }, detail: { es: "Claridad · flujo · accesibilidad", en: "Clarity · flow · accessibility" } },
-        { id: "programming", name: { es: "Programación", en: "Programming" }, detail: { es: "C# · Blueprint · web", en: "C# · Blueprint · web" } },
-        { id: "visual", name: { es: "Dirección visual", en: "Visual direction" }, detail: { es: "Arte · mapas · identidad", en: "Art · maps · identity" } },
-      ],
-      passives: [
-        { icon: "loop", title: { es: "Iteración constante", en: "Constant iteration" }, text: { es: "Construyo algo pequeño, lo pruebo y escucho lo que devuelve el juego.", en: "I build something small, test it, and listen to what the game gives back." } },
-        { icon: "hybrid", title: { es: "Pensamiento híbrido", en: "Hybrid thinking" }, text: { es: "Conecto diseño, código y arte para que las ideas puedan tocarse.", en: "I connect design, code, and art so ideas can be felt and played." } },
-        { icon: "team", title: { es: "Trabajo en equipo", en: "Team player" }, text: { es: "Comunico decisiones con claridad y dejo espacio para otras voces.", en: "I communicate decisions clearly and leave room for other voices." } },
-      ],
-    },
-  },
-  skills: {
-    eyebrow: {
-      es: "Habilidades",
-      en: "Skills",
-    },
-    title: {
-      es: "Lo que sé<br><em>hacer.</em>",
-      en: "What I<br><em>do.</em>",
-    },
-    intro: {
-      es: "No separo estas áreas como conocimientos individuales. Diseño es mi punto de partida; el resto me ayudan a probar, comunicar y entender mejor las ideas.",
-      en: "I do not separate these areas as isolated bodies of knowledge. Design is my starting point; the others help me test, communicate, and better understand ideas.",
-    },
-  },
-  projects: {
-    eyebrow: {
-      es: "Proyectos",
-      en: "Projects",
-    },
-    title: {
-      es: "Ideas hechas<br><em>jugables.</em>",
-      en: "Ideas made<br><em>playable.</em>",
-    },
-    intro: {
-      es: "Estos casos muestran cómo convierto ideas en experiencias jugables: el contexto, las decisiones de diseño y mi aportación en cada proyecto.",
-      en: "These case studies show how I turn ideas into playable experiences: the context, design decisions and my contribution to each project.",
-    },
-  },
-  documents: {
-    eyebrow: {
-      es: "Investigación",
-      en: "Research",
-    },
-    title: {
-      es: "Experimentos<br><em>y documentos.</em>",
-      en: "Experiments<br><em>and documents.</em>",
-    },
-    intro: {
-      es: "Un archivo de casos: cada expediente reúne documentos, experimentos y pruebas de diseño con su ficha de datos.",
-      en: "A case archive: each file brings documents, experiments and design tests together with its data sheet.",
-    },
-    archive: {
-      es: "Filtrar expedientes",
-      en: "Filter case files",
-    },
-    definition: {
-      es: "<strong>Archivo:</strong> elige un expediente del índice para abrirlo; su documento y su ficha de análisis aparecen a su lado.",
-      en: "<strong>Archive:</strong> pick a file from the index to open it; its document and analysis sheet appear next to it.",
-    },
-    filters: {
-      all: {
-        es: "Todo",
-        en: "All",
-      },
-      gameplay: {
-        es: "Gameplay",
-        en: "Gameplay",
-      },
-      systems: {
-        es: "Sistemas",
-        en: "Systems",
-      },
-      ux: {
-        es: "UX / UI",
-        en: "UX / UI",
-      },
-      research: {
-        es: "Experimentos",
-        en: "Experiments",
-      },
-    },
-  },
-  awards: {
-    eyebrow: {
-      es: "Reconocimientos",
-      en: "Recognition",
-    },
-    title: {
-      es: "Trabajo que<br><em>deja señal.</em>",
-      en: "Work that<br><em>leaves a mark.</em>",
-    },
-    intro: {
-      es: "Son momentos y proyectos que me han dado una excusa para seguir haciendo cosas. Pulsa una tarjeta para conocer el contexto y ver la referencia externa.",
-      en: "These are moments and projects that gave me another reason to keep making things. Open a card to see the context and the external reference.",
-    },
-  },
-  experience: {
-    eyebrow: {
-      es: "Experiencia",
-      en: "Experience",
-    },
-    title: {
-      es: "Aprender<br><em>haciendo.</em>",
-      en: "Learning<br><em>by doing.</em>",
-    },
-    intro: {
-      es: "No es una lista de puestos perfectos: son los lugares y aprendizajes que han ido dando forma a mi manera de diseñar.",
-      en: "This is not a list of perfect job titles: it is a record of the places and lessons that have shaped the way I design.",
-    },
-  },
-  contact: {
-    eyebrow: {
-      es: "Contacto",
-      en: "Contact",
-    },
-    title: {
-      es: "¿Hablamos de<br><em>un juego?</em>",
-      en: "Shall we talk about<br><em>a game?</em>",
-    },
-    body: {
-      es: "Si tienes una idea, un prototipo a medias o un problema de diseño que quieras mirar desde otro ángulo, escríbeme. Me gusta hablar de juegos antes de que estén resueltos.",
-      en: "If you have an idea, a half-finished prototype or a design problem you want to look at from another angle, write to me. I like talking about games before they are solved.",
-    },
-    button: {
-      es: "Escribir un mensaje →",
-      en: "Write a message →",
-    },
-    github: {
-      es: "GitHub <small>pendiente</small>",
-      en: "GitHub <small>pending</small>",
-    },
-    cv: {
-      es: "CV <small>pendiente</small>",
-      en: "CV <small>pending</small>",
-    },
-  },
-  footer: {
-    description: {
-      es: "Diseñado, desarrollado y revisado muchas veces con curiosidad.",
-      en: "Designed, developed and revised many times with curiosity.",
-    },
-    back: {
-      es: "Volver arriba ↑",
-      en: "Back to top ↑",
-    },
-  },
-};
+  const tone = (audio, from, to, dur, type = "sine", vol = 0.5, delay = 0) => {
+    const start = audio.currentTime + 0.001 + delay;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    if (to !== from) osc.frequency.exponentialRampToValueAtTime(Math.max(30, to), start + dur);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.min(1, vol * THEMATIC_VOLUME), start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain).connect(master);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  };
 
-// 09. DICCIONARIO: equivalencias para el contenido breve y dinámico.
-const translations = {
-  "Sobre mí": "About me",
-  Habilidades: "Skills",
-  Proyectos: "Projects",
-  Laboratorio: "Lab",
-  Reconocimientos: "Recognition",
-  Experiencia: "Experience",
-  Contacto: "Contact",
-  Documentación: "Documentation",
-  "Ideas convertidas": "Ideas turned",
-  "Explorar archivo": "Explore archive",
-  Todo: "All",
-  Sistemas: "Systems",
-  Investigación: "Research",
-  Piezas: "Pieces",
-  "Archivo vivo": "Living archive",
-  "Abrir documento": "Open document",
-  "Documento por publicar": "Document to publish",
-  "Proyecto relacionado": "Related project",
-  Formato: "Format",
-  Idiomas: "Languages",
-  Año: "Year",
-  "Pequeñas pruebas": "Small experiments",
-  "Abrir experimento": "Open experiment",
-  "Ver mis proyectos": "View my projects",
-  "Ver ficha completa": "View full case study",
-  "Ver página del proyecto": "View project page",
-  "Volver a proyectos": "Back to projects",
-  Proceso: "Process",
-  Resultado: "Result",
-  "Ver experiencia": "View experience",
-  "Qué hice": "What I did",
-  "Principales áreas trabajadas": "Main areas covered",
-  "Qué aprendí": "What I learned",
-  "Ver reconocimiento": "View recognition",
-  "Escribir un mensaje": "Write a message",
-  "Volver arriba": "Back to top",
-  "ÁREA PRINCIPAL": "CORE AREA",
-  "ÁREA COMPLEMENTARIA": "SUPPORTING AREA",
-  "Diseño de videojuegos": "Game design",
-  "Diseño y prototipado": "Design and prototyping",
-  "Inteligencia artificial": "Artificial intelligence",
-  Arte: "Art",
-  Programación: "Programming",
-  "Me gusta pensar en las reglas como el idioma del juego: tienen que ser claras, pero también dejar espacio para que el jugador las interprete y se sorprenda.":
-    "I like to think of rules as the language of a game: they have to be clear, while still leaving room for the player to interpret them and be surprised.",
-  "Estoy aprendiendo a usar la IA como una herramienta de exploración, no como un sustituto de las decisiones.":
-    "I am learning to use AI as a tool for exploration, not as a substitute for decision-making.",
-  "Programo lo suficiente para que una idea deje de ser una explicación y se convierta en algo que podamos jugar.":
-    "I code enough for an idea to stop being an explanation and become something we can play.",
-  "El arte me ayuda a pensar con claridad y a que una idea empiece a tener una identidad propia.":
-    "Art helps me think clearly and gives an idea the beginnings of its own identity.",
-  "Diseño de Narrativa": "Narrative design",
-  "Diseño de sistemas": "Systems design",
-  "UX/UI": "UX/UI",
-  "Prototipado y Testeo": "Prototyping and testing",
-  Gamificación: "Gamification",
-  "Fundamentos de IA y Machine Learning":
-    "AI and machine learning fundamentals",
-  Prompting: "Prompting",
-  "Soft IA": "Soft AI",
-  "Aplicacion de IA para el analisis de datos": "AI for data analysis",
-  "Aplicación de herramientas para optimización": "Tools for optimisation",
-  "Blueprint unreal": "Unreal Blueprints",
-  "Html, css y js": "HTML, CSS and JS",
-  "Aprendiendo C++": "Learning C++",
-  "Pixel Art": "Pixel art",
-  "Diseño de mapas": "Map design",
-  "Documentación visual": "Visual documentation",
-  "Premio de Publicación y 3º Puesto": "Publication Award and 3rd place",
-  "Añadir motor y herramientas": "Add engine and tools",
-  "Añadir tu rol": "Add your role",
-  "Añadir fecha": "Add date",
-  "Contenido por completar": "Content to complete",
-  "Añadir proyecto real": "Add real project",
-  "Caso destacado": "Featured case",
-  "Proyecto no encontrado": "Project not found",
-  "La ficha solicitada no está disponible. Vuelve al portfolio para explorar los casos publicados.":
-    "This case study is not available. Return to the portfolio to explore the published work.",
-  "Diseño de mecánicas": "Mechanics design",
-  "UX y documentación": "UX and documentation",
-  Ideación: "Ideation",
-  "Prototipado visual": "Visual prototyping",
-  "Criterio y revisión": "Judgement and review",
-  "Dirección visual": "Visual direction",
-  Bocetado: "Sketching",
-  "Pixel art": "Pixel art",
-  Composición: "Composition",
-  Prototipado: "Prototyping",
-  "C#": "C#",
-  "Unreal y Construct": "Unreal and Construct",
-  "Desarrollo web": "Web development",
-  Herramientas: "Tools",
-  Reconocimiento: "Recognition",
-  "Visitar página externa": "Visit external page",
-  "Abrir enlace externo": "Open external link",
-  "Ficha de proyecto": "Project case study",
-  Resumen: "Overview",
-  "Mis contribuciones": "My contributions",
-  "Detalles del proyecto": "Project details",
-  Galería: "Gallery",
-  "Abrir demo": "Open demo",
-  "Fecha de creación": "Created",
-  "Mi rol": "My role",
-  "Año": "Year",
-  "Formato": "Format",
-  "Género": "Genre",
-  "Estado": "Status",
-  "Datos del proyecto": "Project details",
-  "Ver proyecto": "View project",
-  Descripción: "Description",
-  "Lo aprendido": "What I learned",
-  "Resumen del juego": "Game overview",
-  "Galería del proyecto": "Project gallery",
-  "Visitar la página del juego": "Visit the game website",
-  "Equipo": "Team",
-  "Cerrar navegación": "Close navigation",
-  "Abrir navegación": "Open navigation",
-  "Rol y herramientas": "Role and tools",
-  "Puntos de Rebote": "Bounce points",
-  "Congelar física": "Freeze physics",
-  "Reanudar física": "Resume physics",
-  "Jugar con físicas": "Play with physics",
-  "Salir": "Exit",
-  "Récord": "High score",
-  "Haz doble clic para reiniciar el récord": "Double-click to reset the high score",
-  "Reiniciar récord": "Reset high score",
-  "¿Deseas reiniciar tu récord a 0?": "Do you want to reset your high score to 0?",
-  "Puntuación": "Score",
-  "HIT ESTRELLA": "STAR HIT",
-  "¡EXPLOSIÓN ESTELAR x2!": "STAR BURST x2!",
-  "Caso de estudio": "Case study",
-  "Experimento jugable": "Playable experiment",
-  "Trabajo en equipo": "Team project",
-  "Reto de innovación": "Innovation challenge",
-  "Hackathon de impacto": "Impact hackathon",
-  "Primer puesto": "First place",
-  Fotografía: "Photography",
-  Ideathon: "Ideathon",
-  "Game Jam": "Game Jam",
-  "Movimiento y cámara": "Movement and camera",
-  "Interfaz en contexto": "Interface in context",
-  "Idea en 48 horas": "An idea in 48 hours",
-  "Prototipo de mecánica": "Mechanic prototype",
-  "Experimento UX": "UX experiment",
-  "Una prueba pequeña para estudiar cómo el ritmo del movimiento cambia la lectura de un nivel.":
-    "A small test exploring how movement rhythm changes the way a level is read.",
-  "Una exploración de cómo presentar información sin interrumpir la atención del jugador.":
-    "An exploration of how to present information without interrupting the player's attention.",
-  "Un experimento breve para aprender qué decisiones sobreviven cuando el tiempo obliga a priorizar.":
-    "A short experiment to learn which decisions survive when time forces prioritisation.",
-  "Match in Games · UDIT": "Match in Games · UDIT",
-  "IndesIAhack · Ferrovial": "IndesIAhack · Ferrovial",
-  "IndesIAhack · Global": "IndesIAhack · Global",
-  "Hack For Good · Telefónica": "Hack For Good · Telefónica",
-  "HackSTEM · Barrio Sésamo India": "HackSTEM · Sesame Street India",
-  "Ideathon Amadeus": "Amadeus Ideathon",
-  "Madrid Game Jam": "Madrid Game Jam",
-  "Premio de fotografía OPPO × UDIT": "OPPO × UDIT Photography Award",
-};
+  let noiseBuffer = null;
+  const noise = (audio, dur, vol = 0.4, freq = 1500, delay = 0, filter = "lowpass") => {
+    if (!noiseBuffer) {
+      noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    }
+    const start = audio.currentTime + 0.001 + delay;
+    const src = audio.createBufferSource();
+    const biquad = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    src.buffer = noiseBuffer;
+    biquad.type = filter;
+    biquad.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.min(1, vol * THEMATIC_VOLUME), start + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(biquad).connect(gain).connect(master);
+    src.start(start, Math.random() * 0.5);
+    src.stop(start + dur + 0.02);
+  };
 
-// 10. IDIOMA: resolución de textos según la selección actual.
-let language = "es";
+  const arp = (audio, freqs, step, dur, type, vol, delay = 0) =>
+    freqs.forEach((f, i) => tone(audio, f, f, dur, type, vol, delay + i * step));
 
-const tr = (text) => {
-  if (text && typeof text === "object") return text[language] || text.es || "";
-  return language === "en" ? translations[text] || text : text;
-};
+  /* --- Efectos temáticos: cada sección imita el sonido de su juego --- */
+  const FX = {
+    /* Portada · físicas arcade */
+    bounce: (a) => tone(a, 210, 480, 0.1, "sine", 0.55),
+    starHit: (a) => arp(a, [1319, 1568, 2093], 0.04, 0.09, "square", 0.22),
+    starBurst: (a) => { arp(a, [523, 659, 784, 1047, 1319], 0.065, 0.14, "square", 0.28); noise(a, 0.25, 0.3, 3000, 0, "highpass"); },
+    record: (a) => arp(a, [392, 523, 659, 784, 1047], 0.1, 0.2, "square", 0.3),
+    starWarning: (a) => { tone(a, 740, 420, 0.16, "sawtooth", 0.34); tone(a, 740, 420, 0.16, "sawtooth", 0.34, 0.2); tone(a, 740, 300, 0.22, "sawtooth", 0.38, 0.4); },
+    wallBounce: (a) => tone(a, 150, 75, 0.075, "triangle", 0.34),
+    pieceBounce: (a) => { tone(a, 260, 150, 0.065, "square", 0.28); noise(a, 0.035, 0.16, 900, 0, "bandpass"); },
 
-// 11. DATOS — RECONOCIMIENTOS: tarjetas y referencias externas.
-const awards = [
-  {
-    title: "Match in Games · UDIT",
-    category: "Premio de Publicación y 3º Puesto",
-    image: "Imagenes/premios/Match in games.jpeg",
-    description:
-      "Un reto que me permitió trabajar con restricciones reales y pensar en cómo convertir una idea tecnológica en algo que una persona pueda entender y usar. Completa aquí el proyecto, tu rol y el resultado concreto.",
-    url: "https://www.nintenderos.com/2026/06/match-in-games-2026-asi-fue-la-feria-de-videojuegos-de-udit/",
-  },
-  {
-    title: "IndesIAhack · Ferrovial",
-    category: "Reto de innovación",
-    image: "Imagenes/premios/Diploma_ganador_Ferrovial.jpg",
-    description:
-      "Un reto que me permitió trabajar con restricciones reales y pensar en cómo convertir una idea tecnológica en algo que una persona pueda entender y usar. Completa aquí el proyecto, tu rol y el resultado concreto.",
-    url: "https://www.indesia.org/conoce-a-los-ganadores-de-la-primera-fase-de-indesiahack/",
-  },
-  {
-    title: "IndesIAhack · Global",
-    category: "Reto de innovación",
-    image: "Imagenes/premios/Indesiahack.png",
-    description:
-      "Un reto que me permitió trabajar con restricciones reales y pensar en cómo convertir una idea tecnológica en algo que una persona pueda entender y usar. Completa aquí el proyecto, tu rol y el resultado concreto.",
-    url: "https://www.udit.es/proyectos-de-exito/cuatro-estudiantes-de-udit-triunfan-en-el-indesiahack/",
-  },
-  {
-    title: "Hack For Good · Telefónica",
-    category: "Hackathon de impacto",
-    image: "Imagenes/premios/Hack_for_good.jpeg",
-    description:
-      "Una experiencia centrada en diseñar con impacto y escuchar bien el problema antes de lanzarse a construir una solución. Completa aquí el reto y tu aportación exacta.",
-    url: "https://www.udit.es/proyectos-de-exito/tres-estudiantes-del-grado-en-diseno-y-desarrollo-de-videojuegos-ganan-el-tercer-puesto-en-la-hackaton-hackforgood-de-telefonica/",
-  },
-  {
-    title: "HackSTEM · Barrio Sésamo India",
-    category: "Primer puesto",
-    image: "Imagenes/premios/HackSTEM_Certificate_First_Place.png",
-    description:
-      "Un proyecto que me obligó a pensar cómo hacer que una idea fuese clara, cercana y útil para su público. Añade aquí el reto, el proceso y el resultado exactos.",
-    url: "https://www.udit.es/proyectos-de-exito/los-alumnos-del-grado-en-diseno-y-desarrollo-de-videojuegos-de-udit-ganadores-de-hackstem/",
-  },
-  {
-    title: "Ideathon Amadeus",
-    category: "Ideathon",
-    image: "Imagenes/premios/Ideathon-Amadeus-premios-82-scaled-1.jpg",
-    description:
-      "Una oportunidad para convertir una intuición en una propuesta defendible en poco tiempo. Completa aquí la idea presentada y las decisiones de diseño.",
-    url: "https://www.udit.es/en/amadeus-celebra-con-los-alumnos-de-esne-una-maraton-creativa-en-torno-al-metaverso/",
-  },
-  {
-    title: "Madrid Game Jam",
-    category: "Game Jam",
-    image: "Imagenes/premios/Madrid_game_jam.jpg",
-    description:
-      "Una experiencia concentrada de diseño, decisiones rápidas y trabajo en equipo. Completa aquí el juego, la temática y tu contribución.",
-    url: "https://www.udit.es/proyectos-de-exito/siete-proyectos-de-alumnos-de-udit-entre-los-ganadores-de-la-vi-edicion-de-game-jam-madrid-crea/",
-  },
-  {
-    title: "Premio de fotografía OPPO × UDIT",
-    category: "Fotografía",
-    image: "Imagenes/premios/Oppo_imagine_if.jpeg",
-    description:
-      "Un reconocimiento que también forma parte de mi manera de observar, encuadrar y comunicar una idea con pocos elementos. Añade aquí la obra y la publicación correspondiente.",
-    url: "https://www.udit.es/en/succesful-projects/siete-estudiantes-de-udit-ganadores-en-el-concurso-de-fotografia-oppo-imagine-if-photography-award-udit-edition/",
-  },
-];
+    /* Proyectos · cartucho en la consola */
+    cartPush: (a) => { noise(a, 0.1, 0.5, 700); tone(a, 160, 70, 0.12, "triangle", 0.6, 0.04); },
+    cartInsert: (a) => {
+      noise(a, 0.28, 0.22, 1400, 0, "bandpass");
+      tone(a, 150, 70, 0.1, "triangle", 0.6, 0.3);
+      tone(a, 1047, 1047, 0.09, "square", 0.22, 0.42);
+      tone(a, 2093, 2093, 0.3, "square", 0.2, 0.51);
+    },
+    cartEject: (a) => { noise(a, 0.18, 0.2, 1600, 0, "bandpass"); tone(a, 420, 260, 0.07, "square", 0.2, 0.18); },
 
-const awardDescriptions = {
-  "Match in Games · UDIT": "A challenge that allowed me to work within real constraints and explore how to turn a technological idea into something people can understand and use. The project, my role and the concrete outcome are documented in the external reference.",
-  "IndesIAhack · Ferrovial": "A challenge focused on working within real constraints and turning a technological idea into something people can understand and use. The project, my role and the concrete outcome are documented in the external reference.",
-  "IndesIAhack · Global": "A challenge focused on working within real constraints and turning a technological idea into something people can understand and use. The project, my role and the concrete outcome are documented in the external reference.",
-  "Hack For Good · Telefónica": "An experience focused on designing for impact and understanding the problem before building a solution. The challenge and my exact contribution are documented in the external reference.",
-  "HackSTEM · Barrio Sésamo India": "A project that challenged me to make an idea clear, approachable and useful for its audience. The challenge, process and exact outcome are documented in the external reference.",
-  "Ideathon Amadeus": "An opportunity to turn an intuition into a defensible proposal in a short time. The presented idea and design decisions are documented in the external reference.",
-  "Madrid Game Jam": "A concentrated experience of design, fast decisions and teamwork. The game, theme and my contribution are documented in the external reference.",
-  "Premio de fotografía OPPO × UDIT": "A recognition that also reflects the way I observe, frame and communicate an idea with very few elements. The work and related publication are documented in the external reference.",
-};
+    /* Sobre mí · juego de lucha */
+    punch: (a) => { noise(a, 0.07, 0.8, 1800); tone(a, 170, 55, 0.12, "sawtooth", 0.45); },
+    punchHeavy: (a) => { noise(a, 0.14, 1, 1200); tone(a, 120, 40, 0.22, "sawtooth", 0.6); },
+    combo: (a) => { tone(a, 880, 880, 0.07, "square", 0.26); tone(a, 1320, 1320, 0.12, "square", 0.26, 0.07); },
+    ko: (a) => { noise(a, 0.5, 0.5, 900); tone(a, 330, 50, 0.7, "sawtooth", 0.45); tone(a, 110, 40, 0.8, "triangle", 0.5, 0.1); },
+    versus: (a) => arp(a, [196, 262, 392], 0.08, 0.16, "sawtooth", 0.28),
+    fight: (a) => { arp(a, [330, 330, 494, 659], 0.09, 0.14, "square", 0.3); noise(a, 0.2, 0.3, 2500, 0.3, "highpass"); },
+    refill: (a) => tone(a, 300, 1200, 0.9, "square", 0.18),
+
+    /* Proceso · cámara de pruebas */
+    portal: (a) => { tone(a, 240, 900, 0.22, "sine", 0.5); tone(a, 900, 260, 0.26, "sine", 0.45, 0.2); tone(a, 480, 480, 0.4, "triangle", 0.12, 0.1); },
+    tile: (a) => tone(a, 640, 960, 0.045, "square", 0.2),
+    pass: (a) => arp(a, [659, 880, 1175], 0.09, 0.2, "sine", 0.5),
+    fail: (a) => { tone(a, 200, 110, 0.2, "sawtooth", 0.35); tone(a, 180, 95, 0.28, "sawtooth", 0.35, 0.22); },
+
+    /* Habilidades · menú de aventura */
+    menuTick: (a) => tone(a, 1250, 1050, 0.04, "triangle", 0.4),
+    menuClose: (a) => tone(a, 700, 420, 0.07, "triangle", 0.4),
+    rupee: (a) => arp(a, [1319, 1760], 0.07, 0.16, "triangle", 0.5),
+
+    /* Investigación · ventanilla de inspección */
+    paper: (a) => { noise(a, 0.16, 0.35, 3200, 0, "highpass"); noise(a, 0.1, 0.25, 2400, 0.09, "highpass"); },
+    shiftWin: (a) => arp(a, [392, 523, 659, 784, 659, 784], 0.12, 0.2, "square", 0.3),
+    shiftWarn: (a) => { tone(a, 150, 100, 0.3, "square", 0.35); tone(a, 150, 100, 0.4, "square", 0.35, 0.35); },
+
+    /* Reconocimientos · bloques que caen */
+    tetrisPick: (a) => tone(a, 440, 660, 0.05, "square", 0.22),
+    tetrisLock: (a) => { tone(a, 160, 80, 0.1, "square", 0.45); noise(a, 0.04, 0.4, 500); },
+    lineClear: (a) => arp(a, [523, 659, 784, 1047, 1319, 1568, 2093], 0.055, 0.13, "square", 0.28),
+
+    /* Experiencia · mundo de plataformas */
+    mcoin: (a) => { tone(a, 988, 988, 0.07, "square", 0.25); tone(a, 1319, 1319, 0.4, "square", 0.25, 0.07); },
+    brickBreak: (a) => { noise(a, 0.14, 0.9, 1500); tone(a, 220, 70, 0.14, "square", 0.4); },
+    brickBack: (a) => tone(a, 300, 520, 0.09, "square", 0.22),
+    stageClear: (a) => arp(a, [523, 659, 784, 1047, 784, 1047], 0.1, 0.14, "square", 0.3),
+    powerUp: (a) => arp(a, [392, 494, 587, 784, 988, 1175, 1568], 0.05, 0.1, "square", 0.28),
+
+    /* Contacto · hoguera */
+    ember: (a) => { for (let i = 0; i < 4; i += 1) noise(a, 0.02, 0.5, 2600 + Math.random() * 1500, i * 0.05 + Math.random() * 0.04, "bandpass"); },
+    emberSurge: (a) => { noise(a, 0.5, 0.3, 300); for (let i = 0; i < 7; i += 1) noise(a, 0.02, 0.5, 2400 + Math.random() * 2000, i * 0.06 + Math.random() * 0.05, "bandpass"); },
+    bonfire: (a) => {
+      tone(a, 82, 82, 1.6, "sine", 0.6);
+      tone(a, 164, 164, 1.3, "sine", 0.28, 0.02);
+      noise(a, 0.9, 0.2, 450);
+      arp(a, [392, 494, 587, 784], 0.14, 0.9, "sine", 0.22, 0.25);
+    },
+
+    /* Logros y transiciones de navegación */
+    trophy: (a) => arp(a, [523, 659, 784, 1047, 1319], 0.09, 0.26, "triangle", 0.5),
+    wipeBars: (a) => { noise(a, 0.3, 0.3, 700, 0, "bandpass"); tone(a, 140, 900, 0.3, "sawtooth", 0.16); },
+    wipeIris: (a) => tone(a, 900, 140, 0.33, "triangle", 0.4),
+    wipePixels: (a) => arp(a, [262, 330, 392, 523, 330, 392, 523, 659], 0.035, 0.06, "square", 0.22),
+    wipeReveal: (a) => tone(a, 300, 760, 0.3, "triangle", 0.3),
+  };
+  const THEMED = new Set(Object.keys(FX));
+  /* En el modo sin distracciones solo suenan los clics sobrios de interfaz. */
+  const FALLBACK = { cartPush: "card", menuTick: "select", menuClose: "close", rupee: "click", paper: "card" };
+  const GAP = { bounce: 90, punch: 50, tile: 60, menuTick: 50, brickBreak: 40, brickBack: 60, ember: 120, wallBounce: 70, pieceBounce: 70, starWarning: 420 };
+
+  const play = (kind = "click") => {
+    if (!unlocked) return;
+    if (themedSectionSelectors[kind] && !isVisible(themedSectionSelectors[kind])) return;
+    if (THEMED.has(kind) && document.documentElement.classList.contains("modo-calma")) {
+      kind = FALLBACK[kind];
+      if (!kind) return;
+    }
+    const now = performance.now();
+    if (now - (lastPlayed.get(kind) || 0) < (GAP[kind] || 38)) return;
+    lastPlayed.set(kind, now);
+    const audio = ensure();
+    if (!audio || !master) return;
+    if (FX[kind]) { FX[kind](audio); return; }
+
+    const sounds = {
+      click: [520, 720, 0.055, "sine", 0.65],
+      nav: [240, 430, 0.095, "triangle", 0.72],
+      select: [330, 520, 0.075, "sine", 0.62],
+      language: [392, 523, 0.13, "sine", 0.65],
+      open: [260, 620, 0.16, "sine", 0.72],
+      close: [580, 280, 0.12, "triangle", 0.62],
+      card: [300, 460, 0.105, "triangle", 0.58],
+      submit: [280, 430, 0.11, "sine", 0.62],
+      success: [440, 660, 0.22, "sine", 0.72],
+      error: [190, 125, 0.16, "sawtooth", 0.42],
+      coin: [880, 1320, 0.11, "square", 0.34],
+      game: [180, 300, 0.1, "triangle", 0.52],
+      drag: [170, 250, 0.07, "sine", 0.34],
+      drop: [120, 82, 0.11, "triangle", 0.42],
+    };
+    const [from, to, duration, type, volume] = sounds[kind] || sounds.click;
+    const start = audio.currentTime + 0.001;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(40, to), start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(master);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.015);
+  };
+
+  return {
+    play,
+    setEnabled(value) {
+      enabled = Boolean(value);
+      try { localStorage.setItem("pmm-sound", enabled ? "1" : "0"); } catch { /* opcional */ }
+    },
+    get enabled() { return enabled; },
+  };
+})();
+window.pmmSound = pmmSound;
+
+// Delegación única: cubre también controles que se generan dinámicamente (proyectos,
+// HUD y tienda) sin duplicar listeners en cada renderizado.
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest("a, button, summary, [role=button], .crt-unit, .calm-award") : null;
+  if (!target) return;
+  /* Sonidos temáticos por sección (el modo sin distracciones los sustituye por clics sobrios). */
+  if (target.matches(".crt-unit")) return pmmSound.play("cartPush");
+  if (target.matches(".pp-stamp-btn, .pp-next")) return; /* ya suenan en su propio bloque */
+  if (target.matches(".gx-tab, .gx-toggle-all, .sx2-tab")) return pmmSound.play("menuTick");
+  if (target.matches(".gx-skill-btn, .sx2-skill-btn")) return pmmSound.play(target.getAttribute("aria-expanded") === "true" ? "menuClose" : "rupee");
+  if (target.matches(".dx-item")) return pmmSound.play("paper");
+  if (target.matches(".tw-block")) return; /* recoger y soltar suenan al arrastrar */
+  if (target.matches(".ov-goal-coin")) return pmmSound.play("powerUp");
+  if (target.matches(".main-nav a") && document.body.dataset.page !== "project") return; /* suena la transición */
+  if (target.matches("[data-language]")) return pmmSound.play("language");
+  if (target.matches(".main-nav a, .brand, .hero-actions a, .footer a")) return pmmSound.play("nav");
+  if (target.matches("#modal-close, #sp-again, .pmm-shop-close, .arcade-close-btn")) return pmmSound.play("close");
+  if (target.matches("#calm-toggle, #physics-freeze-btn, #arcade-toggle-btn")) return pmmSound.play("game");
+  if (target.matches("#sp-submit")) return pmmSound.play("submit");
+  if (target.matches(".pmm-shop-toggle, .pmm-trophy-btn, #reset-record-btn")) return pmmSound.play("coin");
+  if (target.matches(".crt-unit, .calm-award, .dx-item, .ov-card, .project-page a")) return pmmSound.play("card");
+  if (target.matches(".dx-filter, .dx-clear, .gx-tab, .sx2-tool, .sx2-skill-btn, .cs-focus-btn, .ed-tool, [data-action], .shelf-reset")) return pmmSound.play("select");
+  if (target.matches("summary")) return pmmSound.play(target.parentElement?.open ? "open" : "close");
+  if (target.matches("[href], button, [role=button]")) pmmSound.play("click");
+}, true);
+
+document.addEventListener("pointerdown", (event) => {
+  const target = event.target instanceof Element ? event.target.closest(".physics-item:not(.star-bonus-item)") : null;
+  if (target) pmmSound.play("drag");
+});
+document.addEventListener("pointerup", (event) => {
+  const target = event.target instanceof Element ? event.target.closest(".physics-item:not(.star-bonus-item)") : null;
+  if (target) pmmSound.play("drop");
+});
+
+document.addEventListener("focusin", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.matches("input, textarea, select")) pmmSound.play("select");
+});
+
+/* En modo normal suena la hoguera (observador de #contact); en modo sobrio, el aviso simple. */
+document.addEventListener("pmm:form-sent", () => {
+  if (document.documentElement.classList.contains("modo-calma")) pmmSound.play("success");
+});
+document.addEventListener("pmm:form-error", () => pmmSound.play("error"));
 
 // 12. HELPERS DE PROYECTO: búsqueda y variables de tema.
 const projectText = (value) => tr(value);
@@ -2064,7 +550,7 @@ function renderProjectPage() {
       const src = item.src || item.image;
       const alt = projectText(item.alt) || `${title} ${index + 1}`;
       const caption = projectText(item.caption || "");
-      return `<figure class="project-gallery-item"><img src="${src}" alt="${alt}">${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
+      return `<figure class="project-gallery-item"><img src="${src}" alt="${alt}" loading="lazy" decoding="async">${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
     })
     .join("");
   const galleryIntro = projectText(project.galleryIntro || "");
@@ -2079,7 +565,7 @@ function renderProjectPage() {
   const contributions = contributionItems
     .map((item, index) => {
       const media = item.image
-        ? `<figure class="project-contribution-media"><img src="${item.image}" alt="${projectText(item.imageAlt) || projectText(item.title)}"></figure>`
+        ? `<figure class="project-contribution-media"><img src="${item.image}" alt="${projectText(item.imageAlt) || projectText(item.title)}" loading="lazy" decoding="async"></figure>`
         : "";
       const textOnlyClass = media ? "" : " is-text-only";
       return `<article class="project-contribution-block${index % 2 ? " is-reversed" : ""}${textOnlyClass}">
@@ -2421,7 +907,6 @@ function claimDocumentProgress(index) {
   game.claim("room:" + index, 2);
   if (openedDocuments.size >= documents.length) {
     game.claim("map_all", 10);
-    game.unlock("map");
   }
 }
 
@@ -2775,7 +1260,7 @@ function syncFocusMascots(hoverButton = null) {
     const img = button.querySelector(".cs-focus-mascot img");
     const mascot = MASCOTS[button.dataset.focus];
     if (!img || !mascot) return;
-    const animated = button.getAttribute("aria-checked") === "true" || button === hoverButton;
+    const animated = !document.documentElement.classList.contains("modo-calma") && (button.getAttribute("aria-checked") === "true" || button === hoverButton); // modo-calma: mascotas quietas
     const wanted = animated ? mascot.idle : mascot.still;
     if (img.getAttribute("src") !== wanted) img.setAttribute("src", wanted);
   });
@@ -2831,7 +1316,7 @@ function animateStatsCounter() {
   const nodes = document.querySelectorAll(".cs-stat-value[data-count]");
   if (!nodes.length) return;
 
-  if (false /* animaciones siempre activas, aunque el sistema pida reducir movimiento */) {
+  if (document.documentElement.classList.contains("modo-calma") /* modo-calma: contadores directamente en su valor final */) {
     setAboutStatsFinal();
     aboutState.statsDone = true;
     return;
@@ -3163,6 +1648,7 @@ function closeModal() {
   modalBackdrop.hidden = true;
   modalContent.innerHTML = "";
   unlockPageScrollForModal();
+  pmmSound.play("close");
 }
 
 function openModal(content) {
@@ -3171,707 +1657,7 @@ function openModal(content) {
   modalBackdrop.hidden = false;
   lockPageScrollForModal();
   $("#modal-close").focus();
-}
-
-// 20. RENDER — HABILIDADES: alforja de equipo con pestañas, loadouts, ranuras e inspector.
-const SKILL_BUILDS = [
-  {
-    id: "prototype", icon: "⚡",
-    title: { es: "Prototipo jugable en horas", en: "Playable prototype in hours" },
-    text: { es: "Empiezo por las reglas mínimas y el greybox para probar el game feel en pantalla antes de invertir tiempo en arte final.", en: "I start with the minimum rules and a greybox to test game feel on screen before investing time in final art." },
-    skills: ["0-2", "0-4", "2-0", "2-1"], tools: ["unity", "unreal", "c", "unreal-blueprint"], chipTools: ["Unity", "Unreal"],
-  },
-  {
-    id: "narrative", icon: "📖",
-    title: { es: "Narrativa interactiva y atmósfera", en: "Interactive narrative and atmosphere" },
-    text: { es: "Conecto estructura de decisiones, tensión espacial y dirección visual para que el escenario comunique tanto como el texto.", en: "I connect decision structures, spatial tension and visual direction so the setting communicates as much as the text." },
-    skills: ["0-0", "0-1", "3-0", "3-1"], tools: ["figma", "aseprite", "photoshop"], chipTools: ["Twine", "Ink", "Figma"],
-  },
-  {
-    id: "research", icon: "🔍",
-    title: { es: "Diseño basado en datos e investigación", en: "Data-informed design and research" },
-    text: { es: "Cruzo observación directa en playtests con métricas y prototipos rápidos de interfaz para eliminar fricciones sin perder profundidad.", en: "I combine direct playtest observation with metrics and quick interface prototypes to remove friction without losing depth." },
-    skills: ["0-3", "0-4", "1-0", "1-1"], tools: ["figma", "chatgpt", "gemini"], chipTools: ["Figma", "Excel", "Python"],
-  },
-  {
-    id: "physical", icon: "🎲",
-    title: { es: "Experiencia física / Escape Room", en: "Physical experience / Escape Room" },
-    text: { es: "Diseño cadenas de puzles táctiles y pistas diegéticas donde el espacio físico guía al jugador sin necesidad de tutoriales.", en: "I design tactile puzzle chains and diegetic clues where physical space guides players without tutorials." },
-    skills: ["0-0", "0-2", "0-4", "3-0"], tools: ["aseprite", "photoshop", "miro"], chipTools: ["Fabricación", "Guionización"],
-  },
-];
-
-const skillBuildToolId = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/gi, "-");
-
-/* Interfaz de la alforja (ES / EN) */
-const BAG_UI = {
-  es: {
-    hudTitle: "Alforja de equipo",
-    hudSub: "El diseño como base; IA, programación y arte como equipo combinable.",
-    all: "Todo", core: "BASE",
-    kindCore: "Rama principal", kindSupport: "Rama complementaria", kindTool: "Herramienta",
-    loadouts: "LOADOUTS", clear: "Limpiar todo", prev: "Conjuntos equipados",
-    skillsWord: "habilidades", toolsWord: "herramientas", equipped: "Equipado", total: "Total",
-    toolsLabel: "BOLSILLO · HERRAMIENTAS", level: "Nivel",
-    example: "Cómo lo aplico", related: "Herramientas de la rama", removeCard: "Quitar ficha", showEquipped: "Mostrar todo lo equipado",
-    empty: "Selecciona una habilidad o una herramienta para ver su ficha.",
-    toolText: (b) => `Herramienta de apoyo de la rama «${b}». La uso para pasar de la idea a algo que se pueda probar.`,
-    inBuilds: "Aparece en estos loadouts", close: "Limpiar ventana",
-    levels: ["", "Iniciación", "Aprendiz", "Competente", "Avanzado", "Dominio"],
-    hint: "Elige un conjunto · E muestra su equipo y otra vez limpia las fichas · Esc limpia la ventana activa.",
-    tabs: "Categorías de la alforja", slots: "Habilidades",
-  },
-  en: {
-    hudTitle: "Equipment pouch",
-    hudSub: "Design as the base; AI, programming and art as combinable gear.",
-    all: "All", core: "CORE",
-    kindCore: "Core branch", kindSupport: "Supporting branch", kindTool: "Tool",
-    loadouts: "LOADOUTS", clear: "Clear all", prev: "Equipped sets",
-    skillsWord: "skills", toolsWord: "tools", equipped: "Equipped", total: "Total",
-    toolsLabel: "POUCH · TOOLS", level: "Level",
-    example: "How I apply it", related: "Branch tools", removeCard: "Remove card", showEquipped: "Show all equipped items",
-    empty: "Select a skill or a tool to read its card.",
-    toolText: (b) => `Support tool from the “${b}” branch. I use it to turn an idea into something testable.`,
-    inBuilds: "Appears in these loadouts", close: "Clear window",
-    levels: ["", "Novice", "Apprentice", "Competent", "Advanced", "Mastery"],
-    hint: "Choose a loadout · E shows its gear; press it again to clear the cards · Esc clears the active window.",
-    tabs: "Pouch categories", slots: "Skills",
-  },
-};
-
-const BAG_LEVELS = [[5, 5, 5, 5, 5, 4, 4], [3, 4, 3, 3, 2], [4, 3, 3, 1], [4, 3, 3, 3]];
-const BAG_ACCENTS = ["#ff6b4a", "#b8d96b", "#7cc7ff", "#c9a8ff"];
-
-/* Ejemplo práctico por habilidad [es, en], en el mismo orden que `skills[c].items`. */
-const BAG_EXAMPLES = [
-  [
-    ["En Bugged Out estructuré los interrogatorios como un árbol de decisiones: cada respuesta cambia la presión sobre el sospechoso.", "In Bugged Out I structured interrogations as a decision tree: each answer shifts the pressure on the suspect."],
-    ["Dibujo el recorrido en un mapa cuadriculado, marco dónde empieza, descansa y se pone a prueba el jugador, y lo valido con un greybox.", "I sketch the route on a grid map, mark where the player starts, rests and is tested, and validate it with a greybox."],
-    ["Defino variables, estados y recursos en un esquema y compruebo la progresión con un prototipo antes de tocar el arte.", "I define variables, states and resources in a diagram and check the progression with a prototype before touching art."],
-    ["Diseño flujos de interfaz en Figma y los pruebo con alguien nuevo para ver en qué punto duda.", "I design interface flows in Figma and test them with someone new to see where they hesitate."],
-    ["Monto un greybox con las reglas mínimas en Unity o Unreal, lo hago probar y ajusto un valor cada vez.", "I build a greybox with the minimum rules in Unity or Unreal, get it tested and adjust one value at a time."],
-    ["Mantengo el GDD y los esquemas de sistemas para que programación y arte trabajen sobre la misma idea.", "I maintain the GDD and system diagrams so programming and art work from the same idea."],
-    ["Aplico objetivos, recompensas y progresión a experiencias que no son un juego, como los retos de un escape room.", "I apply goals, rewards and progression to experiences that are not games, such as escape room challenges."],
-  ],
-  [
-    ["Repaso con el equipo qué es una herramienta de IA y qué no, antes de meterla en una fase del proceso.", "I review with the team what an AI tool is and is not before bringing it into a stage of the process."],
-    ["Escribo prompts con contexto, formato y criterios de revisión para obtener resultados utilizables a la primera.", "I write prompts with context, format and review criteria to get usable results on the first try."],
-    ["Uso IA generativa para explorar variaciones y automatizar tareas repetitivas, siempre revisando el resultado.", "I use generative AI to explore variations and automate repetitive tasks, always reviewing the output."],
-    ["Clasifico y resumo resultados de playtests con IA y contrasto los patrones con lo que observé en directo.", "I classify and summarise playtest results with AI and cross-check the patterns with what I saw live."],
-    ["Comparo herramientas según la necesidad del proyecto y elijo la que encaja, no la más de moda.", "I compare tools against a project's needs and pick the one that fits, not the trendiest."],
-  ],
-  [
-    ["Programé en C# mecánicas y sistemas en Unity para convertir una regla del GDD en algo jugable.", "I program mechanics and systems in C# in Unity to turn a GDD rule into something playable."],
-    ["En Hotel Alighieri implementé con Blueprints la lógica de puzles y eventos de terror en Unreal.", "In Hotel Alighieri I implemented puzzle and horror event logic with Blueprints in Unreal."],
-    ["Este mismo portfolio está hecho con HTML, CSS y JavaScript: diseño y funcionalidad a la vez.", "This portfolio is built with HTML, CSS and JavaScript: design and functionality together."],
-    ["Estoy aprendiendo C++ con pequeños ejercicios para entender mejor cómo funciona el motor por dentro.", "I am learning C++ through small exercises to better understand how the engine works inside."],
-  ],
-  [
-    ["Hago sprites y pequeños objetos en Aseprite para dar identidad a un prototipo desde el primer día.", "I make sprites and small objects in Aseprite to give a prototype an identity from day one."],
-    ["Bocetos rápidos a lápiz para discutir una idea antes de llevarla a una versión limpia.", "Quick pencil sketches to discuss an idea before taking it to a clean version."],
-    ["Diseño mapas y niveles cuadriculados para organizar espacios, recorridos y elementos del escenario.", "I design grid-based maps and levels to organise spaces, routes and set elements."],
-    ["Dibujo esquemas y diagramas para explicar una mecánica al equipo sin escribir un párrafo.", "I draw diagrams to explain a mechanic to the team without writing a paragraph."],
-  ],
-];
-
-/* Iconos pixel de cada habilidad (mismo mapa que la versión anterior) */
-const BAG_PIXEL_ICONS = {
-  book: [".######.", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "#..#..##", "########", ".######."],
-  map: ["#######.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "#######.", "........"],
-  gear: ["..#..#..", ".######.", "########", "##....##", "##....##", "########", ".######.", "..#..#.."],
-  window: ["########", "#......#", "########", "#.#....#", "#.#.##.#", "#....#.#", "#......#", "########"],
-  flask: ["..####..", "...##...", "...##...", "..####..", ".######.", "########", "########", ".######."],
-  page: [".#####..", ".#...##.", ".#....#.", ".#.##.#.", ".#....#.", ".#.##.#.", ".#....#.", ".######."],
-  dice: ["########", "#......#", "#.#..#.#", "#......#", "#..##..#", "#......#", "#.#..#.#", "########"],
-  brain: [".##..##.", "#.####.#", "########", "#.#..#.#", "########", "#.####.#", ".#.##.#.", "..#..#.."],
-  chat: ["########", "#......#", "#.#.#.##", "#......#", "########", "..#.....", "...#....", "........"],
-  wand: ["......##", "....####", "...###.#", "..##..#.", ".##.....", "##......", "#.......", "........"],
-  chart: ["#.......", "#.....#.", "#...#.#.", "#.#.#.#.", "#.#.#.#.", "#.#.#.#.", "########", "........"],
-  bolt: ["....###.", "...###..", "..###...", "#######.", "..###...", ".###....", ".##.....", "#......."],
-  code: ["...#.#..", "..#...#.", ".#.....#", "#.......", "#.......", ".#.....#", "..#...#.", "...#.#.."],
-  sprout: ["...##...", "..####..", "#..##..#", "###.##.#", ".##.###.", "..####..", "...##...", "...##..."],
-  grid: ["##..##..", "##..##..", "..##..##", "..##..##", "##..##..", "##..##..", "..##..##", "..##..##"],
-  pencil: ["......##", ".....###", "....###.", "...###..", "..###...", ".###....", "##......", "#......."],
-  eye: ["........", ".######.", "##....##", "#..##..#", "#..##..#", "##....##", ".######.", "........"],
-};
-const BAG_ICON_MAP = [
-  ["book", "map", "gear", "window", "flask", "page", "dice"],
-  ["brain", "chat", "wand", "chart", "bolt"],
-  ["code", "gear", "window", "sprout"],
-  ["grid", "pencil", "map", "eye"],
-];
-const bagPixel = (name) => {
-  let d = "";
-  BAG_PIXEL_ICONS[name].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "#") d += `M${x} ${y}h1v1h-1z`; }));
-  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
-};
-
-/* Iconos de categoría (línea fina, estilo glifo Sheikah) */
-const BAG_CAT_ICONS = [
-  `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
-  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>`,
-  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>`,
-  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>`,
-];
-
-const BAG_ALL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>`;
-
-/* Estado de la alforja (sobrevive al cambio de idioma) */
-const bagState = { tab: "all", build: "", hover: "", selections: {}, showingEquipped: false, bound: false };
-const bagMQ = window.matchMedia("(max-width: 900px)");
-
-function bagSkill(c, k) {
-  const skill = skills[c];
-  const item = skill.items[k];
-  const en = language === "en";
-  return {
-    c, k, skill, key: `${c}-${k}`,
-    name: tr(item[0]),
-    level: BAG_LEVELS[c][k],
-    desc: en ? (skillItemDescriptions[item[0]] || item[1]) : item[1],
-    example: BAG_EXAMPLES[c]?.[k]?.[en ? 1 : 0] || "",
-  };
-}
-
-/* HABILIDADES · versión simple con estética de mazmorras y dragones.
-   Cuatro "clases" (tarjetas). Cada habilidad es un desplegable con su nivel (gemas) y una línea de explicación. */
-const DQ_COPY = {
-  es: {
-    sheet: "Hoja de personaje", legend: "Nivel de dominio", hint: "Pulsa una habilidad para ver qué significa.",
-    tools: "Herramientas",
-    tag: ["Clase principal · Maestro de mazmorra", "Clase secundaria · Hechicero", "Clase secundaria · Artífice", "Clase secundaria · Cartógrafo"],
-    tagline: [
-      "Las reglas son el idioma del juego.",
-      "Una herramienta para explorar, no para decidir por mí.",
-      "Lo justo para que una idea se pueda jugar.",
-      "Pensar con claridad y dar identidad a las ideas.",
-    ],
-  },
-  en: {
-    sheet: "Character sheet", legend: "Mastery level", hint: "Tap a skill to see what it means.",
-    tools: "Tools",
-    tag: ["Main class · Dungeon Master", "Subclass · Sorcerer", "Subclass · Artificer", "Subclass · Cartographer"],
-    tagline: [
-      "Rules are the language of the game.",
-      "A tool for exploring, not for deciding for me.",
-      "Just enough to make an idea playable.",
-      "Thinking clearly and giving ideas an identity.",
-    ],
-  },
-};
-
-/* [nombre ES, nombre EN, explicación ES, explicación EN] en el mismo orden que skills[c].items */
-const DQ_SKILLS = [
-  [
-    ["Narrativa", "Narrative", "Historia, personajes y diálogos que encajan con las mecánicas.", "Story, characters and dialogue that fit the mechanics."],
-    ["Level design", "Level design", "Espacios, recorridos y ritmo para que cada nivel enseñe y rete.", "Spaces, routes and pacing so each level teaches and challenges."],
-    ["Sistemas", "Systems", "Reglas, progresión y recursos que se equilibran entre sí.", "Rules, progression and resources that balance each other."],
-    ["UX/UI", "UX/UI", "Interfaces claras e intuitivas para el jugador.", "Clear, intuitive interfaces for the player."],
-    ["Prototipado y testeo", "Prototyping & testing", "Prototipos rápidos para probar ideas y corregirlas pronto.", "Quick prototypes to test ideas and fix them early."],
-    ["Documentación", "Documentation", "Documentos claros para que todo el equipo vaya a una.", "Clear documents so the whole team stays aligned."],
-    ["Gamificación", "Gamification", "Mecánicas de juego aplicadas a experiencias que no son juegos.", "Game mechanics applied to experiences that are not games."],
-  ],
-  [
-    ["Fundamentos de IA", "AI fundamentals", "Base de conceptos de IA y Machine Learning.", "Core AI and Machine Learning concepts."],
-    ["Prompting", "Prompting", "Prompts precisos para obtener buenos resultados.", "Precise prompts for reliable results."],
-    ["Herramientas de IA", "AI tools", "IA para generar contenido y automatizar tareas.", "AI for generating content and automating tasks."],
-    ["Análisis de datos", "Data analysis", "IA para analizar e interpretar datos.", "AI to analyse and interpret data."],
-    ["Optimización", "Optimisation", "Elegir la herramienta de IA adecuada para cada proyecto.", "Choosing the right AI tool for each project."],
-  ],
-  [
-    ["C# (Unity)", "C# (Unity)", "Mecánicas y sistemas en Unity con C#.", "Mechanics and systems in Unity with C#."],
-    ["Blueprints (Unreal)", "Blueprints (Unreal)", "Mecánicas y sistemas en Unreal con Blueprints.", "Mechanics and systems in Unreal with Blueprints."],
-    ["HTML, CSS y JS", "HTML, CSS & JS", "Páginas web con diseño y funcionalidad.", "Websites with design and functionality."],
-    ["C++ (aprendiendo)", "C++ (learning)", "Aprendiendo C++ para ampliar mi base.", "Learning C++ to widen my foundation."],
-  ],
-  [
-    ["Pixel art", "Pixel art", "Sprites y pequeños elementos visuales en pixel art.", "Sprites and small visual elements in pixel art."],
-    ["Bocetado", "Sketching", "Bocetos rápidos para desarrollar ideas.", "Quick sketches to develop ideas."],
-    ["Diseño de mapas", "Map design", "Mapas y niveles en cuadrícula.", "Grid-based maps and levels."],
-    ["Documentación visual", "Visual documentation", "Dibujos y esquemas para explicar mecánicas.", "Drawings and diagrams to explain mechanics."],
-  ],
-];
-
-function renderSkills() {
-  const target = $("#skills-list");
-  if (!target) return;
-  const L = language === "en" ? 1 : 0;
-  const U = DQ_COPY[L ? "en" : "es"];
-  const gems = (n) => [1, 2, 3, 4, 5].map((g) => `<i${g <= n ? ' class="on"' : ""}></i>`).join("");
-
-  const cards = skills.map((skill, c) => {
-    const rows = skill.items.map((_, k) => {
-      const d = DQ_SKILLS[c][k];
-      const level = BAG_LEVELS[c][k];
-      return `
-        <li>
-          <details class="dq-skill" name="dq-${c}">
-            <summary>
-              <span class="dq-skill-name">${d[L]}</span>
-              <span class="dq-gems" role="img" aria-label="${U.legend} ${level}/5">${gems(level)}</span>
-            </summary>
-            <p>${d[2 + L]}</p>
-          </details>
-        </li>`;
-    }).join("");
-
-    const tools = skill.tools.map((tool) => `
-      <span class="dq-tool" title="${tool.name}"><img src="${tool.image}" alt="${tool.name}" loading="lazy"></span>`).join("");
-
-    return `
-      <article class="dq-card${c === 0 ? " is-main" : ""}" style="--dq-c:${["#e8541f", "#8b6bd6", "#d9a441", "#3fae8a"][c]}">
-        <header class="dq-card-head">
-          <span class="dq-icon">${BAG_CAT_ICONS[c]}</span>
-          <div>
-            <p class="dq-tag">${U.tag[c]}</p>
-            <h3>${tr(skill.title)}</h3>
-          </div>
-        </header>
-        <p class="dq-tagline">${U.tagline[c]}</p>
-        <ul class="dq-skills">${rows}</ul>
-        <div class="dq-tools"><span class="dq-tools-label">${U.tools}</span><div class="dq-tool-row">${tools}</div></div>
-      </article>`;
-  }).join("");
-
-  target.innerHTML = `
-    <div class="dq">
-      <div class="dq-bar">
-        <b>${U.sheet}</b>
-        <span class="dq-legend">${U.legend} <span class="dq-gems" aria-hidden="true">${gems(5)}</span></span>
-      </div>
-      <div class="dq-grid">${cards}</div>
-      <p class="dq-hint">${U.hint}</p>
-    </div>`;
-
-  /* Si falla el logo de una herramienta, se muestran sus iniciales */
-  target.querySelectorAll(".dq-tool img").forEach((img) => {
-    const fallback = () => {
-      const slot = img.closest(".dq-tool");
-      if (!slot || slot.dataset.missing) return;
-      slot.dataset.missing = "1";
-      img.remove();
-      slot.append((slot.title || "APP").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase());
-    };
-    img.addEventListener("error", fallback, { once: true });
-    if (img.complete && !img.naturalWidth) fallback();
-  });
-}
-
-/* ---------- Pintado ---------- */
-function bagEffectiveBuild() {
-  const id = bagState.hover || bagState.build;
-  return SKILL_BUILDS.find((b) => b.id === id) || null;
-}
-
-function bagBuildBranches(build) {
-  const branches = new Set();
-  build.skills.forEach((key) => branches.add(Number(key.split("-")[0])));
-  skills.forEach((skill, branch) => {
-    if (skill.tools.some((tool) => build.tools.includes(skillBuildToolId(tool.name)))) branches.add(branch);
-  });
-  return branches;
-}
-
-function bagPaintTabs(root) {
-  const activeBuild = SKILL_BUILDS.find((build) => build.id === bagState.build) || null;
-  const availableBranches = activeBuild ? bagBuildBranches(activeBuild) : null;
-  root.querySelectorAll(".bp-tab").forEach((tab) => {
-    const isAll = tab.dataset.tab === "all";
-    const on = tab.dataset.tab === bagState.tab;
-    const available = isAll || !availableBranches || availableBranches.has(Number(tab.dataset.tab));
-    tab.disabled = !available;
-    tab.setAttribute("aria-disabled", String(!available));
-    tab.setAttribute("aria-selected", String(on));
-    tab.tabIndex = available && on ? 0 : -1;
-  });
-  root.querySelectorAll(".bp-branch").forEach((branch) => {
-    const inLoadout = !availableBranches || availableBranches.has(Number(branch.dataset.branch));
-    const inTab = bagState.tab === "all" || branch.dataset.branch === bagState.tab;
-    branch.hidden = !inLoadout || !inTab;
-  });
-  root.querySelector(".bp-branches")?.classList.toggle("is-single", bagState.tab !== "all" || Boolean(availableBranches && availableBranches.size === 1));
-  bagPaintClearButton(root);
-}
-
-function bagSetTab(root, tab) {
-  const activeBuild = SKILL_BUILDS.find((build) => build.id === bagState.build) || null;
-  const availableBranches = activeBuild ? bagBuildBranches(activeBuild) : null;
-  const valid = tab === "all" || (Number.isInteger(Number(tab)) && Number(tab) >= 0 && Number(tab) < skills.length);
-  if (!valid || (availableBranches && tab !== "all" && !availableBranches.has(Number(tab)))) return;
-  bagState.tab = String(tab);
-  bagPaintTabs(root);
-  bagInitRoving(root);
-}
-
-function bagPaintEquip(root) {
-  const U = BAG_UI[language === "en" ? "en" : "es"];
-  const build = bagEffectiveBuild();
-  const active = SKILL_BUILDS.find((b) => b.id === bagState.build) || null;
-
-  root.querySelectorAll("[data-skill], [data-tool]").forEach((el) => {
-    const isSkill = el.dataset.skill != null;
-    const key = isSkill ? el.dataset.skill : el.dataset.tool;
-    const list = build ? (isSkill ? build.skills : build.tools) : [];
-    const idx = list.indexOf(key);
-    const included = idx >= 0;
-    el.classList.toggle("is-equipped", included);
-    el.classList.toggle("is-dimmed", Boolean(build) && !included);
-    const reveal = el.parentElement?.querySelector(".bp-equipped-reveal");
-    if (reveal) reveal.hidden = !included || !active || build.id !== active.id;
-    if (included) el.style.setProperty("--build-index", isSkill ? idx : idx + build.skills.length);
-    else el.style.removeProperty("--build-index");
-  });
-
-  root.querySelectorAll(".bp-loadout").forEach((btn) =>
-    btn.setAttribute("aria-pressed", String(btn.dataset.build === bagState.build)));
-  bagPaintClearButton(root);
-
-  const count = root.querySelector(".bp-hud-count");
-  if (count) {
-    const s = build ? build.skills.length : totalOf("skills");
-    const t = build ? build.tools.length : totalOf("tools");
-    count.classList.toggle("is-equipped", Boolean(build));
-    count.innerHTML = `${build ? U.equipped : U.total}: <b>${s}</b> ${U.skillsWord} · <b>${t}</b> ${U.toolsWord}`;
-  }
-
-  const summary = root.querySelector(".bp-summary");
-  if (summary) {
-    const shown = build || active;
-    if (!shown) { summary.hidden = true; summary.innerHTML = ""; return; }
-    const chips = [
-      ...shown.skills.map((key) => root.querySelector(`[data-skill="${key}"] .bp-slot-name`)?.firstChild?.textContent?.trim()),
-      ...(shown.chipTools || []),
-    ].filter(Boolean);
-    summary.hidden = false;
-    summary.innerHTML = `<strong>${shown.icon} ${tr(shown.title)}</strong><p>${tr(shown.text)}</p><div class="bp-summary-chips">${chips.map((c) => `<span>${c}</span>`).join("")}</div>`;
-  }
-
-  function totalOf(kind) {
-    return skills.reduce((n, s) => n + (kind === "skills" ? s.items.length : s.tools.length), 0);
-  }
-}
-
-function bagHasSelections() {
-  return Object.values(bagState.selections).some((items) => items.length);
-}
-
-function bagPaintClearButton(root) {
-  const clear = root.querySelector(".bp-clear");
-  if (clear) clear.disabled = !bagState.build && !bagHasSelections() && bagState.tab === "all";
-}
-
-function bagPaintSelection(root) {
-  root.querySelectorAll("[data-skill]").forEach((el) => {
-    const branch = el.dataset.skill.split("-")[0];
-    const selected = (bagState.selections[branch] || []).some((item) => item.type === "skill" && item.key === el.dataset.skill);
-    el.setAttribute("aria-pressed", String(selected));
-  });
-  root.querySelectorAll("[data-tool]").forEach((el) => {
-    const selected = (bagState.selections[el.dataset.branch] || []).some((item) => item.type === "tool" && item.id === el.dataset.tool);
-    el.setAttribute("aria-pressed", String(selected));
-  });
-  bagPaintClearButton(root);
-}
-
-function bagPaintInspector(root) {
-  const U = BAG_UI[language === "en" ? "en" : "es"];
-  root.querySelectorAll(".bp-inspector").forEach((panel) => {
-    const branch = Number(panel.dataset.branch);
-    const box = panel.querySelector(".bp-inspector-body");
-    const selections = bagState.selections[branch] || [];
-    if (!box) return;
-    if (!selections.length) {
-      box.innerHTML = `<p class="bp-empty">${U.empty}</p>`;
-      panel.style.removeProperty("--c");
-      return;
-    }
-
-    const skill = skills[branch];
-    panel.style.setProperty("--c", BAG_ACCENTS[branch]);
-    const divider = `<div class="bp-divider" aria-hidden="true"><i></i></div>`;
-    const relatedTools = skill.tools.map((tool) =>
-      `<button type="button" class="bp-chip" data-pick-tool="${skillBuildToolId(tool.name)}" data-branch="${branch}">${tr(tool.name)}</button>`).join("");
-    const cards = selections.map((selection) => {
-      if (selection.type === "skill") {
-        const k = Number(selection.key.split("-")[1]);
-        const item = bagSkill(branch, k);
-        const diamonds = [1, 2, 3, 4, 5].map((n) => `<i${n <= item.level ? ' class="on"' : ""}></i>`).join("");
-        return `
-          <article class="bp-i-card">
-            <button type="button" class="bp-i-remove" data-remove-type="skill" data-remove-key="${item.key}" aria-label="${U.removeCard}: ${item.name}">×</button>
-            <div class="bp-i-icon">${bagPixel(BAG_ICON_MAP[branch][k])}</div>
-            <p class="bp-i-kind">${branch === 0 ? U.kindCore : U.kindSupport} · ${tr(skill.title)}</p>
-            <h3 class="bp-i-title">${item.name}</h3>
-            ${divider}
-            <div class="bp-i-level"><span class="bp-level" aria-hidden="true">${diamonds}</span><span>${U.level} ${item.level}/5 · ${U.levels[item.level]}</span></div>
-            <p class="bp-i-text">${item.desc}</p>
-            ${item.example ? `<p class="bp-i-h">${U.example}</p><p class="bp-i-example">${item.example}</p>` : ""}
-            <p class="bp-i-h">${U.related}</p>
-            <div class="bp-chips">${relatedTools}</div>
-          </article>`;
-      }
-      const tool = skill.tools.find((item) => skillBuildToolId(item.name) === selection.id);
-      const inBuilds = SKILL_BUILDS.filter((build) => build.tools.includes(selection.id));
-      return `
-        <article class="bp-i-card">
-          <button type="button" class="bp-i-remove" data-remove-type="tool" data-remove-key="${selection.id}" aria-label="${U.removeCard}: ${tool ? tr(tool.name) : selection.id}">×</button>
-          <div class="bp-i-icon">${tool ? `<img src="${tool.image}" alt="">` : ""}</div>
-          <p class="bp-i-kind">${U.kindTool} · ${tr(skill.title)}</p>
-          <h3 class="bp-i-title">${tool ? tr(tool.name) : selection.id}</h3>
-          ${divider}
-          <p class="bp-i-text">${U.toolText(tr(skill.title))}</p>
-          ${inBuilds.length ? `<p class="bp-i-h">${U.inBuilds}</p><div class="bp-chips">${inBuilds.map((build) => `<button type="button" class="bp-chip" data-pick-build="${build.id}">${build.icon} ${tr(build.title)}</button>`).join("")}</div>` : ""}
-          <p class="bp-i-h">${U.related}</p>
-          <div class="bp-chips">${relatedTools}</div>
-        </article>`;
-    }).join("");
-    box.innerHTML = `<div class="bp-i-stack">${cards}</div>`;
-  });
-}
-
-/* ---------- Selección, filtros y teclado ---------- */
-function bagAddSelection(root, selection) {
-  const branch = selection.type === "skill" ? selection.key.split("-")[0] : String(selection.branch);
-  const list = bagState.selections[branch] || (bagState.selections[branch] = []);
-  const exists = list.some((item) => item.type === selection.type && (item.type === "skill" ? item.key === selection.key : item.id === selection.id));
-  if (!exists) list.push(selection);
-}
-
-function bagSelect(root, selection) {
-  bagState.showingEquipped = false;
-  const branch = selection.type === "skill" ? selection.key.split("-")[0] : String(selection.branch);
-  const list = bagState.selections[branch] || (bagState.selections[branch] = []);
-  const index = list.findIndex((item) => item.type === selection.type && (item.type === "skill" ? item.key === selection.key : item.id === selection.id));
-  if (index >= 0) list.splice(index, 1);
-  else list.push(selection);
-  if (!list.length) delete bagState.selections[branch];
-  bagPaintSelection(root);
-  bagPaintInspector(root);
-}
-
-function bagRemoveSelection(root, panel, type, key, restoreFocus = true) {
-  bagState.showingEquipped = false;
-  const branch = panel.dataset.branch;
-  const list = bagState.selections[branch] || [];
-  const index = list.findIndex((item) => item.type === type && (type === "skill" ? item.key === key : item.id === key));
-  if (index < 0) return false;
-  const [selection] = list.splice(index, 1);
-  if (!list.length) delete bagState.selections[branch];
-  bagPaintSelection(root);
-  bagPaintInspector(root);
-  if (restoreFocus) {
-    const trigger = selection.type === "skill"
-      ? root.querySelector(`[data-skill="${selection.key}"]`)
-      : [...root.querySelectorAll("[data-tool]")].find((el) => el.dataset.tool === selection.id && el.dataset.branch === branch);
-    trigger?.focus();
-  }
-  return true;
-}
-
-function bagCloseInspector(root, panel, restoreFocus = true) {
-  bagState.showingEquipped = false;
-  const branch = panel?.dataset.branch;
-  const list = bagState.selections[branch] || [];
-  if (!list.length) return false;
-  const selection = list[list.length - 1];
-  delete bagState.selections[branch];
-  bagPaintSelection(root);
-  bagPaintInspector(root);
-  if (restoreFocus) {
-    const trigger = selection.type === "skill"
-      ? root.querySelector(`[data-skill="${selection.key}"]`)
-      : [...root.querySelectorAll("[data-tool]")].find((el) => el.dataset.tool === selection.id && el.dataset.branch === branch);
-    trigger?.focus();
-  }
-  return true;
-}
-
-function bagClearAll(root) {
-  bagState.build = "";
-  bagState.hover = "";
-  bagState.selections = {};
-  bagState.showingEquipped = false;
-  bagState.tab = "all";
-  bagPaintTabs(root);
-  bagPaintEquip(root);
-  bagPaintSelection(root);
-  bagPaintInspector(root);
-  bagInitRoving(root);
-}
-
-function bagToggleEquipped(root) {
-  if (bagState.showingEquipped) {
-    bagClearAll(root);
-    return;
-  }
-  bagShowEquipped(root);
-}
-
-function bagShowEquipped(root) {
-  const build = SKILL_BUILDS.find((item) => item.id === bagState.build) || null;
-  if (!build) return;
-  bagState.selections = {};
-  bagState.showingEquipped = true;
-  bagState.tab = "all";
-  bagPaintTabs(root);
-  skills.forEach((skill, branch) => {
-    skill.items.forEach((_, index) => {
-      const key = `${branch}-${index}`;
-      if (build.skills.includes(key)) bagAddSelection(root, { type: "skill", key });
-    });
-    skill.tools.forEach((tool) => {
-      const id = skillBuildToolId(tool.name);
-      if (build.tools.includes(id)) bagAddSelection(root, { type: "tool", id, branch: String(branch) });
-    });
-  });
-  bagPaintSelection(root);
-  bagPaintInspector(root);
-}
-
-function bagVisibleSlots(root) {
-  return [...root.querySelectorAll(".bp-slot")].filter((el) => !el.closest("[hidden]"));
-}
-
-function bagInitRoving(root) {
-  const slots = bagVisibleSlots(root);
-  slots.forEach((el, i) => { el.tabIndex = i === 0 ? 0 : -1; });
-}
-
-function bagMoveFocus(root, current, key) {
-  const slots = bagVisibleSlots(root);
-  const i = slots.indexOf(current);
-  if (i < 0) return;
-  let next = null;
-  if (key === "ArrowRight") next = slots[Math.min(slots.length - 1, i + 1)];
-  else if (key === "ArrowLeft") next = slots[Math.max(0, i - 1)];
-  else if (key === "Home") next = slots[0];
-  else if (key === "End") next = slots[slots.length - 1];
-  else {
-    /* Arriba/abajo: la ranura más cercana en la fila siguiente o anterior */
-    const r = current.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const dir = key === "ArrowDown" ? 1 : -1;
-    let best = Infinity;
-    slots.forEach((el) => {
-      const b = el.getBoundingClientRect();
-      const dy = (b.top - r.top) * dir;
-      if (dy < r.height * 0.5) return;
-      const score = dy * 4 + Math.abs(b.left + b.width / 2 - cx);
-      if (score < best) { best = score; next = el; }
-    });
-  }
-  if (!next || next === current) return;
-  slots.forEach((el) => { el.tabIndex = -1; });
-  next.tabIndex = 0;
-  next.focus();
-}
-
-function bagBind(root) {
-  const U = () => BAG_UI[language === "en" ? "en" : "es"];
-
-  /* Pestañas: clic y flechas */
-  const tabList = root.querySelector(".bp-tabs");
-  tabList.addEventListener("click", (e) => {
-    const tab = e.target.closest(".bp-tab");
-    if (!tab || !tabList.contains(tab)) return;
-    bagSetTab(root, tab.dataset.tab);
-  });
-  tabList.addEventListener("keydown", (e) => {
-    const tabs = [...tabList.querySelectorAll(".bp-tab")].filter((tab) => !tab.disabled);
-    const i = tabs.indexOf(document.activeElement);
-    if (i < 0 || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    const n = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    tabs[n].focus();
-    tabs[n].click();
-  });
-
-  /* Los conjuntos se seleccionan por clic; puntero y foco solo los previsualizan. */
-  const loadoutList = root.querySelector(".bp-loadout-list");
-  loadoutList.addEventListener("click", (e) => {
-    const btn = e.target.closest(".bp-loadout");
-    if (!btn || !loadoutList.contains(btn)) return;
-    bagState.build = bagState.build === btn.dataset.build ? "" : btn.dataset.build;
-    bagState.hover = "";
-    bagState.showingEquipped = false;
-    bagState.tab = "all";
-    bagPaintTabs(root);
-    bagPaintEquip(root);
-  });
-  root.querySelectorAll(".bp-loadout").forEach((btn) => {
-    const preview = () => { bagState.hover = btn.dataset.build; bagPaintEquip(root); };
-    const unpreview = () => { bagState.hover = ""; bagPaintEquip(root); };
-    btn.addEventListener("mouseenter", preview);
-    btn.addEventListener("mouseleave", unpreview);
-    btn.addEventListener("focus", preview);
-    btn.addEventListener("blur", unpreview);
-  });
-  root.querySelector(".bp-clear").addEventListener("click", () => bagClearAll(root));
-
-  /* Ranuras y herramientas: seleccionar / inspeccionar */
-  root.querySelector(".bp-branches").addEventListener("click", (e) => {
-    const slot = e.target.closest(".bp-slot");
-    if (slot) { bagSelect(root, { type: "skill", key: slot.dataset.skill }); return; }
-    const tool = e.target.closest(".bp-tool");
-    if (tool) bagSelect(root, { type: "tool", id: tool.dataset.tool, branch: tool.dataset.branch });
-  });
-  root.querySelector(".bp-branches").addEventListener("keydown", (e) => {
-    const slot = e.target.closest(".bp-slot");
-    if (slot && ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
-      e.preventDefault();
-      bagMoveFocus(root, slot, e.key);
-    }
-  });
-  root.querySelector(".bp-branches").addEventListener("focusin", (e) => {
-    const slot = e.target.closest(".bp-slot");
-    if (!slot) return;
-    bagVisibleSlots(root).forEach((el) => { el.tabIndex = el === slot ? 0 : -1; });
-  });
-
-  /* Acciones de las fichas independientes por categoría */
-  root.querySelector(".bp-branches").addEventListener("click", (e) => {
-    const showEquipped = e.target.closest("[data-show-equipped]");
-    if (showEquipped) { bagShowEquipped(root); return; }
-    const panel = e.target.closest(".bp-inspector");
-    if (!panel) return;
-    const remove = e.target.closest("[data-remove-type]");
-    if (remove) { bagRemoveSelection(root, panel, remove.dataset.removeType, remove.dataset.removeKey); return; }
-    const tool = e.target.closest("[data-pick-tool]");
-    if (tool) { bagSelect(root, { type: "tool", id: tool.dataset.pickTool, branch: tool.dataset.branch }); return; }
-    const build = e.target.closest("[data-pick-build]");
-    if (build) {
-      bagState.build = build.dataset.pickBuild;
-      bagState.showingEquipped = false;
-      bagState.tab = "all";
-      bagPaintTabs(root);
-      bagPaintEquip(root);
-      return;
-    }
-    if (e.target.closest(".bp-inspector-close")) bagCloseInspector(root, panel);
-  });
-
-  /* Escape limpia la ficha enfocada sin cerrar las demás */
-  if (!bagState.bound) {
-    bagState.bound = true;
-    document.addEventListener("keydown", (e) => {
-      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
-      const live = $("#skills-list");
-      const root = live?.querySelector(".bp");
-      if (!root || !root.contains(e.target)) return;
-      if (e.key.toLowerCase() === "e" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat) {
-        const editing = e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
-        if (editing) return;
-        e.preventDefault();
-        e.stopPropagation();
-        bagToggleEquipped(root);
-        return;
-      }
-      if (e.key !== "Escape") return;
-      const branch = document.activeElement?.closest(".bp-branch");
-      const panel = branch?.querySelector(".bp-inspector");
-      if (panel && bagCloseInspector(live, panel)) e.stopPropagation();
-    });
-  }
+  pmmSound.play("open");
 }
 
 // Masonry responsive para mantener las tarjetas pegadas sin huecos entre filas.
@@ -3924,7 +1710,7 @@ function scheduleProjectMasonry() {
 
 window.addEventListener("resize", scheduleProjectMasonry, { passive: true });
 
-// 21. RENDER — PROYECTOS: cartuchos retro que se insertan en una mini consola.
+// 21. RENDER — PROYECTOS: cartuchos retro para videojuegos y cajas con barra de iconos para juegos de mesa/cartas.
 function renderProjects() {
   const target = $("#projects-list");
   if (!target) return;
@@ -3945,6 +1731,21 @@ function renderProjects() {
       : L("Pasa el cursor por un cartucho para insertarlo en la consola.", "Hover a cartridge to slot it into the console.")
   }</p>`;
 
+  /* Iconos (trazo fino) para la barra lateral de las cajas de juegos de mesa */
+  const RULE_ICONS = {
+    role: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-4 3-6.4 7-6.4s7 2.4 7 6.4"/></svg>',
+    Estado: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/></svg>',
+    Año: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+    Herramientas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9L10 20.8a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/></svg>',
+    Género: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V5h7l9 9-7 7z"/><circle cx="8.2" cy="8.7" r="1.2"/></svg>',
+    Equipo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3 2.5-5.4 5.5-5.4s5.5 2.4 5.5 5.4"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14.2c2.6.2 4.5 2.3 4.5 4.8"/></svg>',
+  };
+  const isBoardGame = (project) =>
+    project.kind === "board" ||
+    /juego de (mesa|cartas)|board game|card game|tabletop/i.test(
+      `${projectText(project.type)} ${project.type?.es || ""} ${project.type?.en || ""}`,
+    );
+
   const visibleProjects = projects.filter((project) => project.published !== false);
 
   const cartridges = visibleProjects
@@ -3958,11 +1759,11 @@ function renderProjects() {
       const videoPreview = isVideo(requestedPreview) ? requestedPreview : isVideo(project.video) ? project.video : "";
       const gifPreview = isGif(requestedPreview) ? requestedPreview : isGif(cardImage) ? cardImage : "";
       const media = gifPreview
-        ? `<img class="crt-media" src="${gifPreview}" alt="" decoding="async">`
+        ? `<img class="crt-media" src="${gifPreview}" alt="" loading="lazy" decoding="async">`
         : videoPreview
           ? `<video class="crt-media" src="${videoPreview}" ${cardImage ? `poster="${cardImage}"` : ""} muted loop autoplay playsinline aria-hidden="true"></video>`
           : cardImage
-            ? `<img class="crt-media" src="${cardImage}" alt="" decoding="async">`
+            ? `<img class="crt-media" src="${cardImage}" alt="" loading="lazy" decoding="async">`
             : "";
 
       const statusText = projectText(project.status);
@@ -3977,7 +1778,7 @@ function renderProjects() {
       const genreDetail = (project.summary?.details || []).find((detail) =>
         /^(género|genre)$/i.test(projectText(detail.label)),
       );
-      const facts = [
+      const factList = [
         ["Estado", statusText],
         ["Año", projectText(project.date)],
         ["Herramientas", projectText(project.tools)],
@@ -3985,7 +1786,8 @@ function renderProjects() {
         ["Equipo", projectText(project.team?.name)],
       ]
         .filter(([, value]) => value && !isPlaceholder(value))
-        .slice(0, 3)
+        .slice(0, 3);
+      const facts = factList
         .map(([label, value]) => `<li><i>${tr(label)}</i><b>${value}</b></li>`)
         .join("");
 
@@ -3999,9 +1801,48 @@ function renderProjects() {
       const seal = project.featured
         ? `<span class="crt-seal" title="${esc(tr("Caso destacado"))}" aria-hidden="true">★</span>`
         : "";
+      const href = `project.html?project=${encodeURIComponent(project.slug.trim())}`;
 
+            /* ---------- Juego de mesa / cartas: caja cerrada con tapa que se abre ---------- */
+      if (isBoardGame(project)) {
+        const rows = [];
+        if (roleText && !isPlaceholder(roleText)) rows.push(["role", tr("Mi rol"), roleText]);
+        factList.forEach(([label, value]) => rows.push([label, tr(label), value]));
+        const slots = rows.slice(0, 4);
+        while (slots.length < 4) slots.push(null);
+        const rules = slots
+          .map((row) =>
+            row
+              ? `<li><span class="bgx-ico">${RULE_ICONS[row[0]] || ""}</span><span class="bgx-txt"><i>${row[1]}</i><b>${row[2]}</b></span></li>`
+              : `<li class="is-empty"><span class="bgx-ico">${RULE_ICONS.role}</span><span class="bgx-txt"><i>—</i><b>—</b></span></li>`,
+          )
+          .join("");
+        return `
+        <a class="crt-unit bgx-unit case-${project.caseStyle || "generic"}${project.featured ? " is-featured" : ""}" style="${projectThemeStyle(project)}" href="${href}" aria-label="${esc(tr("Ver proyecto"))}: ${esc(title)}">
+          <span class="bgx-box">
+            <span class="bgx-tray">
+              <span class="bgx-tray-head"><em>${type}</em><strong>${title}</strong></span>
+              <ul class="bgx-rules" aria-label="${esc(L("Datos del proyecto", "Project details"))}">${rules}</ul>
+              ${description ? `<span class="bgx-desc">${descriptionText}</span>` : ""}
+            </span>
+            <span class="bgx-lid">
+              <span class="bgx-lid-front">
+                <span class="bgx-art">
+                  <span class="crt-label-fallback"><b>${mark}</b></span>
+                  ${media}
+                </span>
+                <span class="bgx-band"><em>${type}</em><strong>${title}</strong></span>
+                ${seal}
+              </span>
+              <span class="bgx-lid-back" aria-hidden="true"></span>
+            </span>
+          </span>
+        </a>`;
+      }
+
+      /* ---------- Videojuego: cartucho + consola ---------- */
       return `
-        <a class="crt-unit case-${project.caseStyle || "generic"}${project.featured ? " is-featured" : ""}" style="${projectThemeStyle(project)}" href="project.html?project=${encodeURIComponent(project.slug.trim())}" aria-label="${esc(tr("Ver proyecto"))}: ${esc(title)}">
+        <a class="crt-unit case-${project.caseStyle || "generic"}${project.featured ? " is-featured" : ""}" style="${projectThemeStyle(project)}" href="${href}" aria-label="${esc(tr("Ver proyecto"))}: ${esc(title)}">
           <span class="crt-cart-wrap" aria-hidden="true">
             <span class="crt-cart">
               <span class="crt-shell">
@@ -4053,7 +1894,7 @@ function renderProjects() {
   });
 
   /* el cartucho se adapta a la proporción real de la imagen para que encaje perfecto */
-  target.querySelectorAll(".crt-unit").forEach((unit) => {
+  target.querySelectorAll(".crt-unit:not(.bgx-unit)").forEach((unit) => {
     const media = unit.querySelector(".crt-media");
     if (!media) return;
     const fit = () => {
@@ -4078,11 +1919,11 @@ function renderProjects() {
     unit.style.setProperty("--drop", `${Math.round(gap + cart.offsetHeight * 0.42)}px`);
   };
   const dropObserver = "ResizeObserver" in window ? new ResizeObserver((entries) => entries.forEach((e) => setDrop(e.target))) : null;
-  target.querySelectorAll(".crt-unit").forEach((unit) => {
+  target.querySelectorAll(".crt-unit:not(.bgx-unit)").forEach((unit) => {
     setDrop(unit);
     if (dropObserver) dropObserver.observe(unit);
   });
-  window.addEventListener("load", () => target.querySelectorAll(".crt-unit").forEach(setDrop));
+  window.addEventListener("load", () => target.querySelectorAll(".crt-unit:not(.bgx-unit)").forEach(setDrop));
 }
 
 // 22. NAVEGACIÓN: anclas, sección activa, menú móvil y progreso.
@@ -4172,7 +2013,7 @@ onAll("[data-language]", "click", (event) => {
     renderProjectPage();
   } else {
     renderProjects();
-    renderSkills();
+    window.renderSkills?.();
     renderDocuments();
     applyStaticLanguage();
     setupScrollAnimations();
@@ -4180,6 +2021,16 @@ onAll("[data-language]", "click", (event) => {
 });
 
 // 24. MINIJUEGO FÍSICO: pausa, arcade, colisiones y puntuación.
+/* Trofeo "Cazaestrellas": cada estrella bonus destruida (5 golpes) suma; con 3 se desbloquea. */
+function registerStarBurst() {
+  const G = window.pmmGame;
+  if (!G) return;
+  const n = (G.store.get("star_bursts", 0) || 0) + 1;
+  G.store.set("star_bursts", n);
+  if (n >= 3) G.unlock("star3");
+  else G.toast(G.t(`⭐ Estrella destruida (${n}/3 para trofeo)`, `⭐ Star destroyed (${n}/3 for trophy)`));
+}
+
 function setupFloatingPhysics() {
   const container = document.getElementById("floating-physics-container");
   if (!container) return;
@@ -4269,7 +2120,9 @@ function setupFloatingPhysics() {
   let multiplierTimer = null;
   let multiplierBlinkTimer = null;
   let lastStarHitTime = 0;
-  let isFrozen = false;
+  // En modo sin distracciones la portada conserva su composición, pero no
+  // ejecuta la simulación ni permite arrastrar sus elementos.
+  let isFrozen = document.documentElement.classList.contains("modo-calma");
 
   const bodies = [];
   let isArcadeActive = false;
@@ -4601,6 +2454,7 @@ function setupFloatingPhysics() {
     starBody.warningTimer = setTimeout(() => {
       if (starBody.active) {
         starEl.classList.add("is-disappearing");
+        pmmSound.play("starWarning");
       }
     }, 8500);
 
@@ -4673,7 +2527,48 @@ function setupFloatingPhysics() {
   window.addEventListener("mouseup", onEnd);
   window.addEventListener("touchend", onEnd);
 
+  const renderFrozenPhysics = () => {
+    const cRect = container.getBoundingClientRect();
+    const boundW = cRect.width || container.offsetWidth || 800;
+    const boundH = cRect.height || container.offsetHeight || 600;
+    let index = 0;
+    bodies.forEach((b) => {
+      if (b.isStar) {
+        b.active = false;
+        b.el.style.display = "none";
+        return;
+      }
+      // Posición estable y ordenada: sigue siendo un detalle visual de marca,
+      // no un juego que solicite atención o interacción.
+      b.vx = 0;
+      b.vy = 0;
+      b.x = Math.max(boundW * 0.58, boundW - 160);
+      b.y = Math.min(120 + index * 112, Math.max(120, boundH - 110));
+      b.scale = 1;
+      b.el.classList.add("is-static-column");
+      b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(1)`;
+      index += 1;
+    });
+  };
+
+  // El controlador del modo calma vive en otro bloque; este evento evita que
+  // la física quede dormida al cambiar de modo sin recargar la página.
+  document.addEventListener("pmm:calm", (event) => {
+    if (event.detail?.on) {
+      isFrozen = true;
+      renderFrozenPhysics();
+    } else {
+      isFrozen = false;
+      bodies.forEach((b) => b.el.classList.remove("is-static-column"));
+      requestAnimationFrame(updatePhysics);
+    }
+  });
+
   const updatePhysics = () => {
+    if (document.documentElement.classList.contains("modo-calma")) {
+      renderFrozenPhysics();
+      return;
+    } // modo-calma: composición fija, sin bucle de simulación
     const isMobile = window.innerWidth <= 800;
     if (isMobile && !isArcadeActive) {
       requestAnimationFrame(updatePhysics);
@@ -4752,6 +2647,7 @@ function setupFloatingPhysics() {
           }
           if (b !== activeBody) { addScore(10, b.x + b.radius, b.y, "#ff6b4a"); }
           b.scale = 1.15;
+          if (starBody.active) pmmSound.play("wallBounce");
           b.el.classList.add("is-impacted");
           setTimeout(() => b.el.classList.remove("is-impacted"), 150);
         }
@@ -4845,6 +2741,7 @@ function setupFloatingPhysics() {
                 spawnPopupText(`${language === "en" ? "STAR HIT" : "¡HIT ESTRELLA!"} (${starObj.hits}/5)`, midX, midY, "#ffcc00");
 
                 if (starObj.hits >= 5) {
+                  registerStarBurst();
                   triggerStarExplosion(starObj.x + starObj.radius, starObj.y + starObj.radius);
                   activateMultiplierX2();
                   spawnPopupText(language === "en" ? "STAR BURST x2!" : "¡EXPLOSIÓN ESTELAR x2!", midX, midY - 20, "#ffcc00");
@@ -4852,6 +2749,7 @@ function setupFloatingPhysics() {
                 }
               }
             } else if (b !== activeBody && b2 !== activeBody) {
+              if (starBody.active) pmmSound.play("pieceBounce");
               if (impactSpeed > 2.2) {
                 triggerScreenShake(impactSpeed);
               }
@@ -4886,7 +2784,8 @@ function setupFloatingPhysics() {
     requestAnimationFrame(updatePhysics);
   };
 
-  requestAnimationFrame(updatePhysics);
+  if (isFrozen) renderFrozenPhysics();
+  else requestAnimationFrame(updatePhysics);
 }
 
 // 25. MONEDAS, TROFEOS Y CONFETI: HUD, desbloqueos y efectos de celebración.
@@ -4955,15 +2854,17 @@ function setupFloatingPhysics() {
     /* Si no hay Navigation Timing, no se borra el estado entre páginas. */
   }
 
-  /* ---------- Estado global: monedas y 3 trofeos ---------- */
+  /* ---------- Estado global: monedas y trofeos (uno por minijuego) ---------- */
   const TROPHIES = {
-    pet: ["Mejor amigo del retrato", "Portrait's best friend"],
-    konami: ["Código secreto", "Secret code"],
-    record3: ["Cazarrécords x3", "Record breaker x3"],
-    map: ["Cartógrafo", "Cartographer"],
-    goal: ["Meta alcanzada", "Finish line"],
-    tower: ["Torre de la fama", "Tower of fame"],
+    star3: ["Cazaestrellas x3", "Star hunter x3"],          /* Portada: destruir la estrella bonus del juego de físicas */
+    ko: ["K.O. al retrato", "Portrait K.O."],               /* Sobre mí: combate con el retrato */
+    playtest: ["Probador de niveles", "Level tester"],      /* Proceso: editor de playtest */
+    inspector: ["Inspector impecable", "Flawless inspector"], /* Investigación: puesto de inspección sin citaciones */
+    tower: ["Torre de la fama", "Tower of fame"],           /* Reconocimientos: torre de premios */
+    goal: ["Meta alcanzada", "Finish line"],                /* Experiencia: mapa hasta la meta */
+    bricks: ["Rompeladrillos", "Brick breaker"],            /* Experiencia: separador de ladrillos */
   };
+  const BRICK_GOAL = 25; /* debe coincidir con BRICK_GOAL del separador de ladrillos */
 
   let coins = store.get("coins", 0);
   let won = store.get("trophies", {});
@@ -4972,6 +2873,8 @@ function setupFloatingPhysics() {
   let earnedRevealTimer = 0;
   const earnedTypes = new Set();
 
+  // Migración: el antiguo trofeo del retrato ("pet") equivale al nuevo "ko"
+  if (won.pet && !won.ko) won.ko = true;
   // Limpia trofeos antiguos que ya no existan en TROPHIES
   const validKeys = Object.keys(TROPHIES);
   const cleanedWon = Object.fromEntries(
@@ -4993,24 +2896,28 @@ function setupFloatingPhysics() {
   document.body.appendChild(hud);
 
     /* ---------- Pistas del siguiente trofeo ---------- */
-  const TROPHY_ORDER = ["record3", "pet", "map", "tower", "goal", "konami"];
+  const TROPHY_ORDER = ["star3", "ko", "playtest", "inspector", "tower", "goal", "bricks"];
   const trophyHint = () => {
     const next = TROPHY_ORDER.find((k) => !won[k]);
     if (!next) return "";
     const docsTotal = typeof documents !== "undefined" ? documents.length : 7;
     const docsSeen = typeof openedDocuments !== "undefined" ? openedDocuments.size : 0;
     const hints = {
-      record3: t(
-        `Portada: pulsa «Jugar con físicas» y supera tu récord haciendo chocar los recuadros (${recordBeats}/3).`,
-        `Cover: tap “Play with physics” and beat your high score by bouncing the cards (${recordBeats}/3).`
+      star3: t(
+        `Portada: pulsa «Jugar con físicas» y destruye la estrella bonus 3 veces: golpéala 5 veces con los recuadros (${Math.min(store.get("star_bursts", 0), 3)}/3).`,
+        `Cover: tap “Play with physics” and destroy the bonus star 3 times: hit it 5 times with the cards (${Math.min(store.get("star_bursts", 0), 3)}/3).`
       ),
-      pet: t(
-        `Sobre mí: toca el retrato de Pablo hasta golpearlo 10 veces (${Math.min(pokes, 10)}/10).`,
-        `About me: tap Pablo's portrait 10 times (${Math.min(pokes, 10)}/10).`
+      ko: t(
+        "Sobre mí: golpea el retrato de Pablo hasta vaciar su barra de vida y dejarlo K.O.",
+        "About me: hit Pablo's portrait until its health bar runs out and it's K.O."
       ),
-      map: t(
-        `Investigación: abre todos los expedientes del archivo (${docsSeen}/${docsTotal}).`,
-        `Research: open every case file in the archive (${docsSeen}/${docsTotal}).`
+      playtest: t(
+        "Proceso: en el paso «Playtest», encuentra dónde se atasca el cubo y corrige los 3 niveles.",
+        "Process: in the “Playtest” step, find where the cube gets stuck and fix all 3 levels."
+      ),
+      inspector: t(
+        "Investigación: en el puesto de inspección, sella todos los expedientes según la norma del día sin una sola citación.",
+        "Research: at the inspection booth, stamp every file by the rule of the day without a single citation."
       ),
       tower: t(
         "Reconocimientos: mueve los premios hasta copiar la figura de la torre.",
@@ -5020,9 +2927,9 @@ function setupFloatingPhysics() {
         "Experiencia: baja por el mapa hasta la meta y recoge la moneda final.",
         "Experience: scroll the map down to the finish line and collect the final coin."
       ),
-      konami: t(
-        "Un código clásico de teclado: ↑ ↑ ↓ ↓ ← → ← → B A.",
-        "A classic keyboard code: ↑ ↑ ↓ ↓ ← → ← → B A."
+      bricks: t(
+        `Experiencia: rompe ladrillos en el separador de la sección (${Math.min(store.get("bricks_broken", 0), BRICK_GOAL)}/${BRICK_GOAL}).`,
+        `Experience: smash the bricks on the section divider (${Math.min(store.get("bricks_broken", 0), BRICK_GOAL)}/${BRICK_GOAL}).`
       ),
     };
     return `🏆 ${t("Siguiente trofeo", "Next trophy")} · ${TROPHIES[next][L() === "en" ? 1 : 0]}: ${hints[next]}`;
@@ -5062,7 +2969,7 @@ function setupFloatingPhysics() {
     const secretReset = q("#pmm-secret-reset", hud);
     trophyButton?.addEventListener("click", () => {
       if (allTrophiesUnlocked()) {
-        confetti(45); /* confeti solo con los 6 trofeos */
+        confetti(45); /* confeti solo con todos los trofeos */
         toast(t("🎉 ¡Todos los trofeos desbloqueados!", "🎉 All trophies unlocked!"));
       } else {
         toast(trophyHint());
@@ -5082,7 +2989,7 @@ function setupFloatingPhysics() {
         "Reset trophies, coins and purchased cursors? This cannot be undone."
       ));
       if (!ok) return;
-      ["coins", "trophies", "claimed", "cur_owned", "cur_eq", "pokes", "physics_record_beats", "physics_tracked_best", "played"].forEach((key) => {
+      ["coins", "trophies", "claimed", "cur_owned", "cur_eq", "pokes", "physics_record_beats", "physics_tracked_best", "played", "bricks_broken", "star_bursts"].forEach((key) => {
         try { localStorage.removeItem("pmm:" + key); } catch { /* almacenamiento bloqueado */ }
       });
       try { sessionStorage.removeItem("pmm:session:experience-flags"); } catch { /* almacenamiento bloqueado */ }
@@ -5227,16 +3134,7 @@ function setupFloatingPhysics() {
     store.set("physics_record_beats", recordBeats);
     addCoins(10);
 
-    if (recordBeats >= 3) {
-      unlock("record3");
-    } else {
-      toast(
-        t(
-          `⚡ ¡Récord superado! (${recordBeats}/3 para trofeo)`,
-          `⚡ Record beaten! (${recordBeats}/3 for trophy)`
-        )
-      );
-    }
+    toast(t("⚡ ¡Récord superado! +10 monedas", "⚡ Record beaten! +10 coins"));
   };
 
   const syncPhysicsScore = () => {
@@ -5290,7 +3188,6 @@ function setupFloatingPhysics() {
     pokes++;
     store.set("pokes", pokes);
     if (pokes <= 10) addCoins(1);
-    if (pokes === 10) unlock("pet");
     p.classList.remove("is-poked");
     void p.offsetWidth;
     p.classList.add("is-poked");
@@ -5333,7 +3230,6 @@ function setupFloatingPhysics() {
       ki = 0;
       claim("konami", 100);
       confetti(60);
-      unlock("konami");
     }
   });
 
@@ -5429,15 +3325,18 @@ function setupFloatingPhysics() {
 
   /* ================= CONTACTO: tienda de punteros ================= */
   const INK = "#12062e";
+  /* Colección original: guiños a géneros conocidos, sin copiar personajes ni assets. */
   const SKINS = [
-    { id: "classic", price: 0, name: ["Clásico", "Classic"], hot: [0, 0], inner: `<path d="M5 3v21l6-5 4 9 4-2-4-9h8z" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>` },
-    { id: "arrow", price: 15, name: ["Flecha cartoon", "Cartoon arrow"], hot: [4, 3], inner: `<path d="M4 3v21l6-5 4 9 4-2-4-9h8z" fill="#ff6b4a" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>` },
-    { id: "wand", price: 30, name: ["Varita estelar", "Star wand"], hot: [22, 9], inner: `<path d="M5 28L19 14" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M5 28L19 14" stroke="#c98a4b" stroke-width="2.4" stroke-linecap="round"/><path d="M22 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L14.8 8.3l5-.7z" fill="#ffd23f" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` },
-    { id: "glove", price: 45, name: ["Manita guante", "Glove hand"], hot: [14, 3], inner: `<path d="M11 15V6a3 3 0 016 0v8l2-.6a2.8 2.8 0 013.4 2.2l.4 2.4 1-.2a2.6 2.6 0 013 2.6V23c0 4-3 6.5-7 6.5h-3c-3 0-4.6-1.6-6-4l-3-5a2.4 2.4 0 013.6-3z" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>` },
-    { id: "sword", price: 60, name: ["Espada pixel", "Pixel sword"], hot: [6, 6], inner: `<g transform="rotate(-45 16 16)"><path d="M16 1l3.2 4v15h-6.4V5z" fill="#dfe8f2" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><rect x="8.5" y="20" width="15" height="3.4" rx="1.4" fill="#ffd23f" stroke="${INK}" stroke-width="2"/><rect x="13.5" y="23.4" width="5" height="5" fill="#a0522d" stroke="${INK}" stroke-width="2"/></g>` },
+    { id: "classic", price: 0, rarity: ["Base", "Base"], name: ["Clásico", "Classic"], hint: ["La lectura más limpia", "The cleanest read"], hot: [0, 0], inner: `<path d="M5 3v21l6-5 4 9 4-2-4-9h8z" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>` },
+    { id: "arrow", price: 15, rarity: ["Común", "Common"], name: ["Flecha 8 bits", "8-bit arrow"], hint: ["Arcade: estela de píxeles", "Arcade: pixel trail"], hot: [3, 2], inner: `<path d="M3 2h4v3h3v3h3v3h3v3h3v3h3v3h3v4h-8v3h3v6h-6v-5h-3v3H8v3H3z" fill="#7bdc4b" stroke="${INK}" stroke-width="2" shape-rendering="crispEdges"/><path d="M5 6h2v16H5zM7 8h2v2H7zM10 11h2v2h-2z" fill="#eaffd9"/>` },
+    { id: "wand", price: 30, rarity: ["Rara", "Rare"], name: ["Varita de estrella", "Star wand"], hint: ["Magia: estrellitas y destellos", "Magic: tiny stars and twinkles"], hot: [7, 7], inner: `<path d="M12 12l15 15" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M12 12l15 15" stroke="#c98a4b" stroke-width="2" stroke-linecap="round"/><g class="pmm-wand-tip"><path d="M9 1L11.12 6.09L16.61 6.53L12.42 10.11L13.7 15.47L9 12.6L4.3 15.47L5.58 10.11L1.39 6.53L6.88 6.09Z" fill="#ffd23f" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 1L11.12 6.09L16.61 6.53L12.42 10.11L13.7 15.47L9 12.6L4.3 15.47L5.58 10.11L1.39 6.53L6.88 6.09Z" fill="#fff3a6" transform="translate(9 9) scale(.42) translate(-9 -9)"/></g>` },
+    { id: "glove", price: 45, rarity: ["Épica", "Epic"], name: ["Mira de plasma", "Plasma sight"], hint: ["Shooter: anillos y fijado", "Shooter: rings and lock-on"], hot: [16, 16], inner: `<circle cx="16" cy="16" r="10" fill="rgba(61,214,245,.16)" stroke="${INK}" stroke-width="5.5"/><circle cx="16" cy="16" r="10" fill="none" stroke="#3dd6f5" stroke-width="2.6"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M16 2v7M16 23v7M2 16h7M23 16h7" stroke="#e9fcff" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.6" fill="#ff4f7b" stroke="${INK}" stroke-width="1.4"/>` },
+    { id: "sword", price: 60, rarity: ["Legendaria", "Legendary"], name: ["Filo del fénix", "Phoenix blade"], hint: ["Fantasía: brasas y tajos de fuego", "Fantasy: embers and fire slashes"], hot: [2, 2], inner: `<path d="M2 2l10 2.5 12 13-6.5 6.5-13-12z" fill="#ffb13d" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><path d="M2 2l9.5 3 10 11.5z" fill="#fff0a8"/><path d="M5 5l15 15" stroke="#e8452c" stroke-width="2" stroke-linecap="round"/><path d="M13 27q4-9 14-14l2 4q-9 2-12 12z" fill="#ff5a2a" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M22 22l6 6" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M22 22l6 6" stroke="#8b3fa0" stroke-width="2.6" stroke-linecap="round"/><circle cx="28.5" cy="28.5" r="2.8" fill="#3dd6f5" stroke="${INK}" stroke-width="1.6"/>` },
   ];
+  /* Tamaño real del cursor en pantalla (un cursor normal ronda los 24 px); los dibujos están en una rejilla de 32 */
+  const CUR_PX = 24, CUR_K = CUR_PX / 32;
   const svg = (s, pointer) => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${s.inner}${pointer ? `<circle cx="27" cy="27" r="4" fill="#b8d96b" stroke="${INK}" stroke-width="2"/>` : ""}</svg>`;
-  const cursorCss = () => `@media (hover:hover){html.pmm-cursor-ready,html.pmm-cursor-ready *{cursor:none!important}}`;
+  const cursorCss = () => `@media (hover:hover){html.pmm-cursor-ready:not(.modo-calma),html.pmm-cursor-ready:not(.modo-calma) *{cursor:none!important}}`;
   function initShop() {
     const style = document.createElement("style");
     style.id = "pmm-cursor";
@@ -5450,7 +3349,7 @@ function setupFloatingPhysics() {
     fxLayer.appendChild(cursorLive);
     document.body.appendChild(fxLayer);
 
-    let activeCursor = SKINS[0], lastPointer = null, lastMove = null, lastTrailAt = 0;
+    let activeCursor = { ...SKINS[0], hot: [0, 0] }, lastPointer = null, lastMove = null, lastTrailAt = 0;
     let touchHoverNodes = [], touchHoverTimer = 0;
     const positionCursor = (x, y, tilt = 0, scale = 1) => {
       cursorLive.style.left = `${x - activeCursor.hot[0]}px`;
@@ -5462,31 +3361,37 @@ function setupFloatingPhysics() {
       cursorLive.style.opacity = "1";
       document.documentElement.classList.add("pmm-cursor-ready");
     };
+    const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const spawnFx = (className, x, y, tier, life) => {
+      const node = document.createElement("span");
+      node.className = className;
+      node.dataset.tier = String(tier);
+      node.dataset.skin = activeCursor.id;
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      fxLayer.appendChild(node);
+      window.setTimeout(() => node.remove(), life);
+      return node;
+    };
     const emitParticle = (x, y, tier, burst = false) => {
-      const particle = document.createElement("span");
-      particle.className = "pmm-cursor-particle";
-      particle.dataset.tier = String(tier);
       const angle = Math.random() * Math.PI * 2;
-      const distance = burst ? 12 + Math.random() * 16 : 5 + Math.random() * 7;
-      particle.style.left = `${x}px`;
-      particle.style.top = `${y}px`;
-      particle.style.setProperty("--particle-x", `${Math.cos(angle) * distance}px`);
-      particle.style.setProperty("--particle-y", `${Math.sin(angle) * distance}px`);
-      fxLayer.appendChild(particle);
-      window.setTimeout(() => particle.remove(), burst ? 560 : 420);
+      const distance = burst ? 8 + tier * 4 + Math.random() * 8 : 3 + tier * 2 + Math.random() * 4;
+      const life = 300 + tier * 70;
+      const node = spawnFx("pmm-cursor-particle", x, y, tier, life);
+      node.style.animationDuration = `${life}ms`;
+      if (activeCursor.id === "wand") node.style.color = ["#ffd23f", "#fff3a6", "#d9c2ff"][Math.floor(Math.random() * 3)];
+      node.style.setProperty("--particle-x", `${Math.cos(angle) * distance}px`);
+      /* las brasas del nivel 4 suben, como fuego */
+      node.style.setProperty("--particle-y", `${Math.sin(angle) * distance - (tier === 4 && !burst ? 10 : 0)}px`);
     };
     const emitClick = (event) => {
-      if (activeCursor.id === "classic") return;
+      if (activeCursor.id === "classic" || calmMotion.matches) return;
       const tier = Math.floor(activeCursor.price / 15);
-      const pulse = document.createElement("span");
-      pulse.className = "pmm-cursor-pulse";
-      pulse.dataset.tier = String(tier);
-      pulse.style.left = `${event.clientX}px`;
-      pulse.style.top = `${event.clientY}px`;
-      fxLayer.appendChild(pulse);
-      window.setTimeout(() => pulse.remove(), 440);
-      const count = Math.min(5, Math.max(2, tier + 1));
-      for (let i = 0; i < count; i++) emitParticle(event.clientX, event.clientY, tier, true);
+      const { clientX: x, clientY: y } = event;
+      spawnFx("pmm-cursor-pulse", x, y, tier, 500);
+      if (tier === 3) spawnFx("pmm-cursor-lock", x, y, tier, 450);
+      if (tier === 4) spawnFx("pmm-cursor-slash", x, y, tier, 380);
+      for (let i = 0; i < 1 + tier * 2; i++) emitParticle(x, y, tier, true);
       cursorLive.classList.remove("is-clicking");
       void cursorLive.offsetWidth;
       cursorLive.classList.add("is-clicking");
@@ -5543,10 +3448,19 @@ function setupFloatingPhysics() {
       lastPointer = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
       if (activeCursor.id === "classic") return;
       const tilt = Math.max(-14, Math.min(14, (dx / dt) * 8));
-      positionCursor(event.clientX, event.clientY, tilt, 1 + Math.min(0.055, speed * 0.035));
-      if (speed > 0.72 && now - lastTrailAt > 90) {
+      const tier = Math.floor(activeCursor.price / 15);
+      const over = event.target instanceof Element ? event.target : null;
+      const clickable = over?.closest("a, button, summary, [role=button]");
+      const typing = over?.closest("input, textarea");
+      cursorLive.classList.toggle("is-hover", Boolean(clickable));
+      positionCursor(event.clientX, event.clientY, tilt, (clickable ? 1.18 : 1) + Math.min(0.06, speed * 0.04));
+      /* sin estela al escribir o con movimiento reducido, para no molestar */
+      const gap = [999, 110, 90, 75, 60][tier];
+      if (!typing && !calmMotion.matches && speed > 0.25 && now - lastTrailAt > gap) {
         lastTrailAt = now;
-        emitParticle(event.clientX - activeCursor.hot[0] + 16, event.clientY - activeCursor.hot[1] + 16, Math.floor(activeCursor.price / 15));
+        const x = event.clientX + (CUR_PX / 2 - activeCursor.hot[0]) * 0.7;
+        const y = event.clientY + (CUR_PX / 2 - activeCursor.hot[1]) * 0.7;
+        emitParticle(x, y, tier);
       }
     }, { capture: true, passive: true });
     document.addEventListener("pointerdown", (event) => {
@@ -5569,11 +3483,13 @@ function setupFloatingPhysics() {
 
     const apply = (id) => {
       const s = SKINS.find((x) => x.id === id) || SKINS[0];
-      activeCursor = s;
+      activeCursor = { ...s, hot: s.hot.map((v) => v * CUR_K) };
+      cursorLive.dataset.skin = s.id;
+      cursorLive.dataset.tier = String(Math.floor(s.price / 15));
       document.documentElement.classList.toggle("pmm-cur", s.id !== "classic");
       style.textContent = s.id === "classic" ? "" : cursorCss();
       cursorLive.innerHTML = s.id === "classic" ? "" : svg(s, false);
-      cursorLive.style.transformOrigin = `${s.hot[0]}px ${s.hot[1]}px`;
+      cursorLive.style.transformOrigin = `${activeCursor.hot[0]}px ${activeCursor.hot[1]}px`;
       if (s.id !== "classic" && lastPointer && lastPointer.pointerType !== "touch") positionCursor(lastPointer.x, lastPointer.y);
       else { cursorLive.style.opacity = "0"; document.documentElement.classList.remove("pmm-cursor-ready"); }
     };
@@ -5656,11 +3572,14 @@ function setupFloatingPhysics() {
       panel.querySelector(".pmm-shop-panel-kicker").textContent = t("MONEDAS · TIENDA", "COINS · SHOP");
       panel.querySelector(".pmm-shop-close").setAttribute("aria-label", t("Cerrar tienda", "Close shop"));
       backdrop.setAttribute("aria-label", t("Cerrar tienda", "Close shop"));
-      host.innerHTML = `<h3 id="pmm-shop-title">${t("Tienda de punteros", "Cursor shop")}</h3><p>${t("Gasta tus monedas en un puntero nuevo.", "Spend your coins on a new cursor.")}</p><div class="pmm-skins">` +
+      host.innerHTML = `<div class="pmm-shop-intro"><span class="pmm-shop-intro-mark" aria-hidden="true">✦</span><div><h3 id="pmm-shop-title">${t("Tienda de punteros", "Cursor shop")}</h3><p>${t("Colecciona punteros con personalidad. Cuanto más raro, más vivo será su efecto.", "Collect cursors with personality. The rarer they are, the livelier their effect.")}</p></div></div><div class="pmm-shop-wallet"><span>${t("Tu saldo", "Your balance")}</span><strong>🪙 ${coins}</strong></div><div class="pmm-skins">` +
         SKINS.map((s) => {
           const has = owned.includes(s.id);
+          const locale = G.L() === "en" ? 1 : 0;
           const status = eq === s.id ? t("Equipado", "Equipped") : has ? t("Equipar", "Equip") : `🪙 ${s.price}`;
-          return `<button type="button" class="pmm-skin${eq === s.id ? " is-equipped" : ""}${!has && coins < s.price ? " is-locked" : ""}" data-skin="${s.id}" data-tier="${Math.floor(s.price / 15)}" aria-pressed="${eq === s.id}"><span class="pmm-skin-prev">${svg(s, false)}</span><b>${s.name[G.L() === "en" ? 1 : 0]}</b><small>${status}</small></button>`;
+          const price = s.price ? `${s.price} ${t("monedas", "coins")}` : t("Gratis", "Free");
+          const locked = !has && coins < s.price;
+          return `<button type="button" class="pmm-skin${eq === s.id ? " is-equipped" : ""}${locked ? " is-locked" : ""}" data-skin="${s.id}" data-tier="${Math.floor(s.price / 15)}" data-price="${s.price}" aria-pressed="${eq === s.id}" title="${s.hint[locale]}"><span class="pmm-skin-prev">${svg(s, false)}</span><span class="pmm-skin-copy"><b>${s.name[locale]}</b><em>${s.rarity[locale]}</em></span><small class="pmm-skin-price">${price}</small><small class="pmm-skin-status">${status}</small></button>`;
         }).join("") + "</div>";
     };
     host.addEventListener("click", (e) => {
@@ -5868,11 +3787,13 @@ function setupFloatingPhysics() {
         names: { wall: "Muro", gap: "Salto", boss: "Torreta" },
         gap: {
           find: "Observa al cubo: va a intentar saltar un hueco.",
-          stuck: "¡Se cae! El salto no llega. Haz clic en el hueco para anotar el problema.",
+          stuck: "¡Se cae! Salta un instante tarde, justo al dejar el borde, y no llega. Haz clic en el hueco para anotar el problema.",
           miss: "Haz clic sobre el hueco, ahí es donde cae.",
-          found: "Anotado. Ahora haz clic otra vez en el hueco para estrecharlo.",
-          foundHint: "Haz clic en el hueco para estrecharlo y que el salto llegue.",
-          retest: "Arreglado. Vuelve a probar…"
+          found: "Anotado. Haz clic otra vez en el hueco para añadir coyote jump (unos milisegundos de margen para saltar tras dejar el borde).",
+          foundHint: "Haz clic en el hueco para añadir coyote jump y que el salto tardío cuente.",
+          retest: "Coyote jump añadido (zona verde). Vuelve a probar…",
+          label: "COYOTE 0,15 s",
+          pop: "¡COYOTE!"
         },
         boss: {
           find: "Observa al cubo: va a cruzar el campo de visión de una torreta.",
@@ -5920,11 +3841,13 @@ function setupFloatingPhysics() {
         names: { wall: "Wall", gap: "Jump", boss: "Turret" },
         gap: {
           find: "Watch the cube: it's going to try to jump a gap.",
-          stuck: "It falls! The jump doesn't reach. Click the gap to note the problem.",
+          stuck: "It falls! It jumps a moment late, right after leaving the ledge, and doesn't make it. Click the gap to note the problem.",
           miss: "Click the gap, that's where it falls.",
-          found: "Noted. Now click the gap again to narrow it.",
-          foundHint: "Click the gap to narrow it so the jump reaches.",
-          retest: "Fixed. Retesting…"
+          found: "Noted. Click the gap again to add coyote jump (a few milliseconds of grace to jump after leaving the ledge).",
+          foundHint: "Click the gap to add coyote jump so the late jump still counts.",
+          retest: "Coyote jump added (green zone). Retesting…",
+          label: "COYOTE 0.15 s",
+          pop: "COYOTE!"
         },
         boss: {
           find: "Watch the cube: it's about to cross a turret's line of sight.",
@@ -5988,7 +3911,7 @@ function setupFloatingPhysics() {
   function makeSim(o) {
     var S = 16, SPEED = 70, G = 600, JV = -190;
     var cube = el("rect", { class: "ed-cube", width: S, height: S, fill: o.color, stroke: "#111820", "stroke-width": 1 }, o.svg);
-    var st = { x: 0, y: 0, vy: 0, ground: false, maxX: 0, stuck: 0, wait: 0, run: false };
+    var st = { x: 0, y: 0, vy: 0, ground: false, maxX: 0, stuck: 0, wait: 0, run: false, air: 0, jumped: false };
     function hit(x, y, list) {
       for (var i = 0; i < list.length; i++) {
         var s = list[i];
@@ -6004,19 +3927,34 @@ function setupFloatingPhysics() {
       return false;
     }
     function draw() { cube.setAttribute("x", st.x.toFixed(2)); cube.setAttribute("y", st.y.toFixed(2)); }
-    function finish(ok) { st.run = false; st.wait = 1.1; o.onEnd(ok); }
+    function finish(ok) { st.run = false; st.wait = o.repeat ? 1.1 : Infinity; o.onEnd(ok); }
     var api = {
       node: cube,
       reset: function () {
-        st.x = o.spawn.x; st.y = o.spawn.y; st.vy = 0; st.ground = false; st.maxX = st.x; st.stuck = 0; st.run = true;
+        st.x = o.spawn.x; st.y = o.spawn.y; st.vy = 0; st.ground = false; st.maxX = st.x; st.stuck = 0; st.run = true; st.air = 0; st.jumped = false;
         cube.style.display = ""; draw(); o.onStart();
       },
       step: function (dt) {
-        if (!st.run) { if (o.hold && o.hold()) return; st.wait -= dt; if (st.wait <= 0) api.reset(); return; }
-        var list = o.getSolids(), blocked = false;
+        if (!st.run) {
+          if (!o.repeat || (o.hold && o.hold())) return;
+          st.wait -= dt;
+          if (st.wait <= 0) api.reset();
+          return;
+        }
+        var list = o.getSolids(), blocked = false, late = o.lateJump ? o.lateJump() : null;
         var nx = st.x + SPEED * dt;
         if (hit(nx, st.y, list)) blocked = true; else st.x = nx;
-        if (st.ground && (blocked || !solidAt(st.x + S + 2, st.y + S + 2, list))) { st.vy = JV; st.ground = false; }
+        var wasGround = st.ground;
+        if (st.ground && (blocked || (!late && !solidAt(st.x + S + 2, st.y + S + 2, list)))) { st.vy = JV; st.ground = false; }
+        /* Salto tardío (como un jugador real): pulsa justo DESPUÉS de dejar el borde.
+           Solo cuenta si hay coyote time (margen de gracia tras pisar el borde). */
+        if (late) {
+          st.air = wasGround ? 0 : st.air + dt;
+          if (!st.jumped && st.x >= late.pressX && (wasGround || st.air <= late.coyote)) {
+            st.vy = JV; st.ground = false; st.jumped = true;
+            if (!wasGround && late.onCoyote) late.onCoyote(st.x);
+          }
+        }
         st.vy += G * dt;
         var ny = st.y + st.vy * dt, s = hit(st.x, ny, list);
         if (s) {
@@ -6078,7 +4016,12 @@ function setupFloatingPhysics() {
       cells[cx + "," + cy] = { cx: cx, cy: cy, el: r };
     }
     function clearCells() { for (var k in cells) cells[k].el.remove(); cells = {}; }
-    function build() { clearCells(); start.forEach(function (cx) { put(cx, GROUND, false); }); }
+    function build() {
+      clearCells();
+      start.forEach(function (cx) { put(cx, GROUND, false); });
+      // Estado inicial deliberadamente bloqueado: el usuario debe retirar el muro para superar la prueba.
+      put(9, 3, false); put(9, 4, false);
+    }
     function cellOf(e) {
       var p = ptOf(svg, e), cx = Math.floor(p.x / CELL), cy = Math.floor((p.y - OY) / CELL);
       if (cx < PROT || cx >= COLS || cy < 0 || cy > GROUND) return null;
@@ -6105,7 +4048,10 @@ function setupFloatingPhysics() {
         ghost.style.display = "none";
         stamp = makeStamp(svg, 150, 28);
         sim = makeSim({ svg: svg, color: "#ff6b4a", spawn: { x: 26, y: 92 }, goalX: 248, vbH: 150, getSolids: solids,
-          onStart: function () { stamp.hide(); }, onEnd: function (ok) { stamp.show(ok); } });
+          onStart: function () { stamp.hide(); }, onEnd: function (ok) {
+            stamp.show(ok);
+            if (!ok) pmmSound.play("fail");
+          } });
         build(); sim.reset();
       },
       exit: function () {
@@ -6122,9 +4068,10 @@ function setupFloatingPhysics() {
   function mod3(win, svg, inEl) {
     var GY = 108, WW = 18, GOAL = 250, NEED = 3, SCENES = ["wall", "gap", "boss"], HEARTS = 3;
     var wallEl = null, gA = null, gB = null, bossEl = null, bossBg = null, bossFill = null, hearts = [], parts = [];
-    var stamp = null, sim = null, simOpts = null, pupil = null, status = null, pin = null;
+    var stamp = null, sim = null, simOpts = null, pupil = null, status = null, pin = null, nextLevelTimer = null;
     var hidden = [], state = "run", msg = "find", fixedCount = 0, rewarded = false, scene = "wall";
-    var wallX = 150, wallH = 40, gapX = 120, gapW = 60;
+    var wallX = 150, wallH = 40, gapX = 120, gapW = 54;
+    var coyote = false, coyEl = null, coyTxt = null, COY = 0.15, COY_PX = COY * 70; /* 70 = velocidad del cubo */
     var bossX = 236, bossS = 34, bossMax = 100, bossHp = 100, bossCd = 0.9, fight = null, shots = [];
     function put(n, x, y, w, h) { n.setAttribute("x", x); n.setAttribute("y", y); n.setAttribute("width", w); n.setAttribute("height", h); }
     function showN(n, on) { n.style.display = on ? "" : "none"; }
@@ -6139,6 +4086,16 @@ function setupFloatingPhysics() {
       var gap = scene === "gap", boss = scene === "boss";
       if (gap) { put(gA, 20, GY, gapX - 20, 22); put(gB, gapX + gapW, GY, 280 - gapX - gapW, 22); } else put(gA, 20, GY, 260, 22);
       showN(gB, gap); showN(wallEl, scene === "wall");
+      /* Coyote jump visible: zona verde discontinua que prolonga el borde + etiqueta bajo el hueco */
+      if (coyEl) {
+        var cOn = gap && coyote;
+        showN(coyEl, cOn); showN(coyTxt, cOn);
+        if (cOn) {
+          put(coyEl, gapX, GY, COY_PX, 22);
+          coyTxt.setAttribute("x", gapX + gapW / 2);
+          coyTxt.textContent = T().p3.gap.label;
+        }
+      }
       if (scene === "wall") put(wallEl, wallX, GY - wallH, WW, wallH);
       showN(bossEl, boss); showN(bossBg, boss); showN(bossFill, boss);
       if (boss) {
@@ -6195,7 +4152,7 @@ function setupFloatingPhysics() {
       }
     }
     function applyFix() {
-      if (scene === "gap") gapW = 26;
+      if (scene === "gap") coyote = true; /* en vez de acortar el hueco: se añade coyote jump */
       else if (scene === "boss") { bossS = 26; bossMax = 60; bossHp = 60; bossCd = 2.0; }
       else wallH = 20;
       drawScene();
@@ -6203,10 +4160,15 @@ function setupFloatingPhysics() {
     function newLevel() {
       scene = SCENES[fixedCount % SCENES.length];
       wallX = 100 + Math.round(Math.random() * 89); wallH = 38 + Math.round(Math.random() * 9);
-      gapX = 110 + Math.round(Math.random() * 30); gapW = 56 + Math.round(Math.random() * 10);
+      gapX = 110 + Math.round(Math.random() * 30); gapW = 50 + Math.round(Math.random() * 8); coyote = false;
       bossS = 34; bossMax = 100; bossHp = 100; bossCd = 0.9;
       if (simOpts) simOpts.goalX = scene === "boss" ? 176 : GOAL;
       endFight(); drawScene(); clearPin(); state = "run"; msg = "find";
+    }
+    function popCoyote(x) {
+      var tx = el("text", { class: "ed-keep ed-pop", x: x + 8, y: GY - 30, "text-anchor": "middle", "font-size": 9, "font-weight": 700, fill: "#b8d96b", "font-family": MONO }, svg);
+      tx.textContent = T().p3.gap.pop;
+      setTimeout(function () { tx.remove(); }, 900);
     }
     function render() {
       if (!status) return;
@@ -6220,6 +4182,7 @@ function setupFloatingPhysics() {
       rewarded = true;
       if (window.pmmGame) {
         window.pmmGame.claim("playtest", 3, T().p3.reward);
+        window.pmmGame.unlock("playtest");
         if (window.pmmGame.confetti) window.pmmGame.confetti(24);
       }
     }
@@ -6232,6 +4195,12 @@ function setupFloatingPhysics() {
         state = "done"; fixedCount++; stamp.show(true);
         msg = fixedCount >= NEED ? "complete" : "fixed";
         if (fixedCount >= NEED) reward();
+        else {
+          clearTimeout(nextLevelTimer);
+          nextLevelTimer = setTimeout(function () {
+            if (state === "done" && fixedCount < NEED && sim) sim.reset();
+          }, 1100);
+        }
       } else stamp.show(true);
       render();
     }
@@ -6256,6 +4225,9 @@ function setupFloatingPhysics() {
         parts = []; hearts = [];
         gA = mk({ class: "p-floor", fill: "#f7f8f4", stroke: "#111820", "stroke-width": 1 }); gB = mk({ class: "p-floor", fill: "#f7f8f4", stroke: "#111820", "stroke-width": 1 });
         wallEl = mk({ fill: "#ff6b4a" });
+        coyEl = mk({ fill: "rgba(184,217,107,.28)", stroke: "#b8d96b", "stroke-width": 1, "stroke-dasharray": "2 2" });
+        coyTxt = el("text", { y: GY + 36, "text-anchor": "middle", "font-size": 8, "font-weight": 700, fill: "#b8d96b", "font-family": MONO }, svg);
+        coyTxt.classList.add("ed-keep"); parts.push(coyTxt);
         bossEl = mk({ class: "pt-turret", fill: "#ff6b4a" });
         bossBg = mk({ fill: "#33414d" }); bossFill = mk({ fill: "#ff6b4a" });
         for (var h = 0; h < HEARTS; h++) hearts.push(mk({ x: 26 + h * 14, y: 66, width: 10, height: 6, fill: "#b8d96b" }));
@@ -6263,6 +4235,7 @@ function setupFloatingPhysics() {
         status = document.createElement("p"); status.className = "ed-status"; inEl.appendChild(status);
         fixedCount = 0; rewarded = false;
         simOpts = { svg: svg, color: "#b8d96b", spawn: { x: 26, y: 92 }, goalX: GOAL, vbH: 150, getSolids: solids,
+          lateJump: function () { return scene === "gap" ? { pressX: gapX + 5, coyote: coyote ? COY : 0, onCoyote: popCoyote } : null; },
           hold: function () { return state === "stuck" || state === "found" || !!(fight && !fight.done); },
           onStart: function () {
             stamp.hide(); endFight(); bossHp = bossMax; drawScene();
@@ -6277,15 +4250,17 @@ function setupFloatingPhysics() {
         render(); sim.reset();
       },
       exit: function () {
+        clearTimeout(nextLevelTimer); nextLevelTimer = null;
         hidden.forEach(function (h) { h.n.style.display = h.d; }); hidden = [];
         endFight(); clearPin();
         parts.forEach(function (n) { n.remove(); }); parts = []; hearts = [];
         [stamp && stamp.node, sim && sim.node, status].forEach(function (n) { if (n) n.remove(); });
         if (pupil) pupil.setAttribute("cx", 50);
-        wallEl = gA = gB = bossEl = bossBg = bossFill = stamp = sim = simOpts = status = pupil = null;
+        wallEl = gA = gB = bossEl = bossBg = bossFill = coyEl = coyTxt = stamp = sim = simOpts = status = pupil = null;
       },
       reset: function () {
         if (!sim) return;
+        clearTimeout(nextLevelTimer); nextLevelTimer = null;
         fixedCount = 0; newLevel(); render(); sim.reset();
       },
       tick: function (dt) {
@@ -6307,7 +4282,7 @@ function setupFloatingPhysics() {
     var cubeOrig = svg.querySelector('rect[x="40"][y="88"]');
     if (cubeOrig) cubeOrig.classList.add("ed-orig-cube");
     var o = { cx: knob.getAttribute("cx"), x: right.getAttribute("x"), w: right.getAttribute("width") };
-    var sim = null, stamp = null, label = null, rx = 170, dragging = false, T0 = 0.78;
+    var sim = null, stamp = null, label = null, rx = 170, dragging = false, T0 = 0.15;
     function setT(t) {
       t = clamp(t, 0, 1);
       var gap = 100 - 90 * t; rx = 130 + gap;
@@ -6660,6 +4635,7 @@ function setupFloatingPhysics() {
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { if (!clearSel() && editing) setEditing(false); return; }
     if ((e.key === "e" || e.key === "E") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (document.documentElement.classList.contains("modo-calma")) return; // modo-calma: sin modo edición
       var t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       var r = section.getBoundingClientRect();
@@ -7568,8 +5544,8 @@ function setupFloatingPhysics() {
       <div class="ov" role="group" aria-label="${esc(t.label)}">
         <div class="ov-track" aria-hidden="true">
           <span class="ov-line"></span><span class="ov-fill"></span>
-          <span class="ov-pawn"><img alt="" src="${esc(mascotSrc())}"></span>
         </div>
+        <span class="ov-pawn" aria-hidden="true"><img alt="" src="${esc(mascotSrc())}"></span>
         <ol class="ov-list">
           ${stages}
           <li class="ov-goal">
@@ -7788,7 +5764,11 @@ function setupFloatingPhysics() {
   const memorySends = [];
 
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'es');
-  const t = () => COPY[lang()];
+  const COPY_CALM = {
+    es: { lead: 'Si tienes una idea, un prototipo a medias o un problema de diseño, escríbeme y lo vemos juntos.', formTitle: 'Envíame un mensaje', submit: 'Enviar mensaje', sending: 'Enviando…', linksLabel: 'Otros canales', doneTitle: 'Mensaje enviado', doneSub: 'Gracias por escribir' },
+    en: { lead: 'If you have an idea, a half-finished prototype or a design problem, write to me and let’s talk it through.', formTitle: 'Send me a message', submit: 'Send message', sending: 'Sending…', linksLabel: 'Other channels', doneTitle: 'Message sent', doneSub: 'Thanks for getting in touch' },
+  }; // modo-calma: textos neutros
+  const t = () => (document.documentElement.classList.contains("modo-calma") ? Object.assign({}, COPY[lang()], COPY_CALM[lang()]) : COPY[lang()]);
   const pickText = (v, arg) => (typeof v === 'function' ? v(arg) : v);
 
   /* ===== Textos (siempre con textContent: nada del usuario entra como HTML) ===== */
@@ -7811,6 +5791,7 @@ function setupFloatingPhysics() {
     err = { key, arg };
     errorBox.hidden = false;
     errorBox.textContent = pickText(t()[key], arg);
+    pmmSound.play('error');
     [fName, fEmail, fMsg].forEach((f) => f.removeAttribute('aria-invalid'));
     if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
   }
@@ -7974,6 +5955,7 @@ function setupFloatingPhysics() {
       form.reset();          // el formulario se vacía: no queda nada en pantalla
       startedAt = 0;
       showDone();
+      document.dispatchEvent(new CustomEvent('pmm:form-sent'));
     } catch {
       showError('errNetwork', EMAIL);
       setState('error');
@@ -8175,7 +6157,7 @@ function setupFloatingPhysics() {
     if (timerEl) timerEl.textContent = String(secs).padStart(2, "0");
   };
   const startTimer = () => {
-    if (tickId || !timerEl) return;
+    if (tickId || !timerEl || document.documentElement.classList.contains("modo-calma")) return; // modo-calma: sin HUD de combate
     tickId = setInterval(() => {
       secs = secs <= 0 ? 99 : secs - 1;
       drawTimer();
@@ -8196,6 +6178,7 @@ function setupFloatingPhysics() {
   /* K.O.: la barra llega a 0 y se rellena con animación */
   function knockOut(target) {
     busy = true;
+    window.pmmGame?.unlock?.("ko");
     const ko = document.createElement("span");
     ko.className = "sf-ko";
     ko.setAttribute("aria-hidden", "true");
@@ -8386,7 +6369,7 @@ function setupFloatingPhysics() {
 
   function frame(now) {
     rafId = 0;
-    if (document.hidden) { last = 0; return; }
+    if (document.hidden || document.documentElement.classList.contains("modo-calma")) { last = 0; return; } // modo-calma: sprite en pausa
     if (!last) last = now;
     elapsed += Math.min(now - last, 100);
     last = now;
@@ -8757,6 +6740,7 @@ function setupFloatingPhysics() {
       rewarded = true;
       window.pmmGame?.claim?.("pp_day", 5, c.coins);
     }
+    if (finished && cit === 0) window.pmmGame?.unlock?.("inspector");
   }
 
   /* Expediente abierto: barra de sellos y marca */
@@ -9060,6 +7044,20 @@ function setupFloatingPhysics() {
     if (!target) return;
     e.preventDefault();
     e.stopPropagation();
+    if (document.documentElement.classList.contains("modo-calma")) {
+      // modo-calma: sin transición de pantalla; desplazamiento directo
+      document.querySelector(".main-nav")?.classList.remove("is-open");
+      document.querySelector(".mobile-toggle")?.setAttribute("aria-expanded", "false");
+      const calmQuiet = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: calmQuiet ? "auto" : "smooth", block: "start" });
+      const href = link.getAttribute("href");
+      document.querySelectorAll('.main-nav a[href^="#"]').forEach((l) => {
+        const on = l.getAttribute("href") === href;
+        l.classList.toggle("is-active", on);
+        if (on) l.setAttribute("aria-current", "location"); else l.removeAttribute("aria-current");
+      });
+      return;
+    }
     if (!busy) go(link, target);
   }, true);
 })();
@@ -9081,11 +7079,11 @@ function setupFloatingPhysics() {
   const WORLDS = [
     { id: "projects",   name: { es: "Proyectos",       en: "Projects" },    cart: { es: "Sala retro",            en: "Retro arcade" } },
     { id: "about",      name: { es: "Sobre mí",        en: "About me" },    cart: { es: "Arcade de lucha",       en: "Fighting arcade" } },
-    { id: "process",    name: { es: "Proceso",         en: "Process" },     cart: { es: "Cámara de pruebas",     en: "Test chamber" } },
+    { id: "experience", name: { es: "Experiencia",     en: "Experience" },  cart: { es: "Mundo 1-1",             en: "World 1-1" } },
     { id: "skills",     name: { es: "Habilidades",     en: "Skills" },      cart: { es: "Santuario",             en: "Shrine" } },
+    { id: "process",    name: { es: "Proceso",         en: "Process" },     cart: { es: "Cámara de pruebas",     en: "Test chamber" } },
     { id: "documents",  name: { es: "Investigación",   en: "Research" },    cart: { es: "Ventanilla de admisión", en: "Admissions booth" } },
     { id: "awards",     name: { es: "Reconocimientos", en: "Recognition" }, cart: { es: "Bloques que caen",      en: "Falling blocks" } },
-    { id: "experience", name: { es: "Experiencia",     en: "Experience" },  cart: { es: "Mundo 1-1",             en: "World 1-1" } },
     { id: "contact",    name: { es: "Contacto",        en: "Contact" },     cart: { es: "Hoguera",               en: "Bonfire" } },
   ];
   const HERO = { id: "hero", name: { es: "Inicio", en: "Start" } };
@@ -9186,6 +7184,17 @@ function setupFloatingPhysics() {
 
   const SIZE = 30;
   const RESPAWN_MS = 8000;
+  const BRICK_GOAL = 25; /* debe coincidir con BRICK_GOAL del bloque de trofeos */
+  function countBrick() {
+    const G = window.pmmGame;
+    if (!G) return;
+    const n = (G.store.get("bricks_broken", 0) || 0) + 1;
+    G.store.set("bricks_broken", n);
+    if (n >= BRICK_GOAL) {
+      G.claim("bricks", 5, G.t("🧱 Ladrillos rotos: +5 monedas", "🧱 Bricks smashed: +5 coins"));
+      G.unlock("bricks");
+    }
+  }
   const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   function fill() {
@@ -9203,6 +7212,7 @@ function setupFloatingPhysics() {
     if (!brick || brick.classList.contains("is-broken")) return;
     brick.classList.add("is-broken");
     brick.classList.remove("is-back");
+    countBrick();
 
     if (!reduce()) {
       [[-14, -26, -120], [14, -34, 140], [-8, -16, -60], [8, -20, 90]].forEach(([dx, up, r], i) => {
@@ -9262,23 +7272,17 @@ function setupFloatingPhysics() {
 
   const portrait = document.getElementById("cs-portrait");
   const photo = portrait?.querySelector(".cs-photo");
-  const button = portrait?.querySelector(".cs-photo-toggle");
-  if (!portrait || !photo || !button) return;
+  const buttons = portrait ? [...portrait.querySelectorAll(".cs-photo-toggle")] : [];
+  const photoButton = portrait?.querySelector('[data-photo-mode="photo"]');
+  const gameButton = portrait?.querySelector('[data-photo-mode="game"]');
+  if (!portrait || !photo || !photoButton || !gameButton) return;
 
-  const CANDIDATES = [
-    "Imagenes/foto-pablo.jpg",
-    "Imagenes/foto-pablo.jpeg",
-    "Imagenes/foto-pablo.webp",
-    "Imagenes/foto-pablo.png",
-    "Imagenes/retrato.jpg",
-    "Imagenes/retrato.webp",
-    "Imagenes/retrato.png",
-  ];
+  const CANDIDATES = ["Imagenes/foto-pablo.jpeg"];
 
   const isEn = () => document.documentElement.lang === "en";
   const LABELS = {
-    es: { toPhoto: "Foto real", toPixel: "Pixel art", alt: "Foto de Pablo" },
-    en: { toPhoto: "Real photo", toPixel: "Pixel art", alt: "Photo of Pablo" },
+    es: { toPhoto: "Ver foto real", toPixel: "Volver al juego", alt: "Fotografía personal" },
+    en: { toPhoto: "Show real photo", toPixel: "Return to game", alt: "Personal photograph" },
   };
 
   let found = false;
@@ -9288,7 +7292,8 @@ function setupFloatingPhysics() {
   const caption = portrait.querySelector(".cs-id");
   function layout() {
     if (!portrait.getBoundingClientRect().height) return;
-    const top = (button.offsetTop || 64) + (button.offsetHeight || 28) + 12;
+    const controls = portrait.querySelector(".cs-photo-controls");
+    const top = (controls?.offsetTop || 64) + (controls?.offsetHeight || 28) + 12;
     const bottom = (caption ? caption.getBoundingClientRect().height : 0) + 12;
     portrait.style.setProperty("--photo-top", `${Math.round(top)}px`);
     portrait.style.setProperty("--photo-bottom", `${Math.round(bottom)}px`);
@@ -9297,15 +7302,15 @@ function setupFloatingPhysics() {
   function paint() {
     const on = portrait.classList.contains("is-photo");
     const copy = LABELS[isEn() ? "en" : "es"];
-    const text = button.querySelector(".cs-photo-toggle-text");
-    if (text) text.textContent = on ? copy.toPixel : copy.toPhoto;
-    button.setAttribute("aria-pressed", String(on));
-    button.setAttribute(
-      "aria-label",
-      isEn()
-        ? (on ? "Switch portrait to pixel art" : "Switch portrait to real photo")
-        : (on ? "Cambiar el retrato a pixel art" : "Cambiar el retrato a foto real"),
-    );
+    const photoText = photoButton.querySelector(".cs-photo-toggle-text");
+    const gameText = gameButton.querySelector(".cs-photo-toggle-text");
+    if (photoText) photoText.textContent = copy.toPhoto;
+    if (gameText) gameText.textContent = copy.toPixel;
+    photoButton.hidden = on;
+    gameButton.hidden = !on;
+    buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === gameButton && on)));
+    photoButton.setAttribute("aria-label", isEn() ? "Show real photo" : "Mostrar foto real");
+    gameButton.setAttribute("aria-label", isEn() ? "Return to the punch game" : "Volver al juego de golpes");
     photo.alt = copy.alt;
     photo.hidden = !on;
     layout();
@@ -9324,11 +7329,11 @@ function setupFloatingPhysics() {
     paint();
   }
 
-  button.addEventListener("click", (event) => {
+  buttons.forEach((button) => button.addEventListener("click", (event) => {
     event.stopPropagation(); // no cuenta como golpe al personaje
     if (portrait.classList.contains("is-ko")) return;
-    setMode(!portrait.classList.contains("is-photo"));
-  });
+    setMode(button.dataset.photoMode === "photo");
+  }));
 
   // En modo foto, el retrato no recibe golpes (frena el clic antes de los manejadores del documento).
   portrait.addEventListener("click", (event) => {
@@ -9349,538 +7354,93 @@ function setupFloatingPhysics() {
   }
   if (document.fonts?.ready) document.fonts.ready.then(layout);
 
-  // Busca la foto; solo entonces aparece el botón.
-  (function tryNext(i) {
-    if (i >= CANDIDATES.length) return;
-    const probe = new Image();
-    probe.onload = () => {
-      found = true;
-      photo.src = CANDIDATES[i];
-      button.hidden = false;
-      paint(); // siempre arranca en pixel art
-    };
-    probe.onerror = () => tryNext(i + 1);
-    probe.src = CANDIDATES[i];
-  })(0);
+  // La ruta es fija: el botón no depende de una precarga que pueda fallar
+  // antes de que el navegador haya montado la sección.
+  found = true;
+  photo.src = CANDIDATES[0];
+  photoButton.hidden = false;
+  gameButton.hidden = true;
+  paint(); // siempre arranca en el juego de golpes
 
   paint();
 })();
 
-/* ===== Grimorio de habilidades integrado desde el código adjunto ===== */
-// 20. HABILIDADES · Grimorio de campaña (D&D): datos únicos, render e interacción.
-const skT = (value) => (Array.isArray(value) ? value[language === "en" ? 1 : 0] : value);
-const skS = (id, branch, level, name, what, how, when) => ({ id, branch, level, name, what, how, when });
-const skB = (id, icon, name, what, how, when, skills, tools) => ({ id, icon, name, what, how, when, skills, tools });
-const SK_IMG = "Imagenes/Habilidades/Aplicaciones/";
-
-const SK_ICONS = {
-  design: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2z"/><path d="M12 2.5v19M3.5 7.2l17 9.6M20.5 7.2l-17 9.6"/></svg>`,
-  ai: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>`,
-  code: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>`,
-  art: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>`,
-};
-
-const SK = {
-  ui: {
-    es: {
-      title: "Grimorio de habilidades",
-      sub: "Diseño como rama troncal; IA, programación y arte como ramas que se combinan.",
-      branches: "Ramas", all: "Todas",
-      builds: "Builds · conjuntos preparados", clear: "Limpiar todo",
-      hint: "Elige una build para resaltar lo que combina. Pulsa una habilidad o herramienta para abrir su ficha. Esc cierra la ficha.",
-      empty: "Selecciona una habilidad o una herramienta para abrir su ficha.",
-      skillsW: "habilidades", toolsW: "herramientas", rankW: "Rango",
-      skill: "Habilidad", tool: "Herramienta", branch: "Rama", trunk: "Rama troncal",
-      what: "Qué aporta", how: "Cómo lo aplico", when: "Cuándo conviene", whenBuild: "Cuándo combinarlas",
-      branchTools: "Herramientas de la rama", branchSkills: "Habilidades de la rama",
-      inBuilds: "Aparece en estas builds", close: "Cerrar ficha", inspector: "Ficha de detalle",
-      pickedSkills: "Habilidades", pickedTools: "Herramientas", noDoc: "No documentado",
-      buildOn: (n, s, t) => `Build «${n}» activada: ${s} habilidades y ${t} herramientas resaltadas.`,
-      buildOff: "Build desactivada.", cleared: "Filtros, build y ficha limpiados.",
-      filter: (n) => `Filtro de rama: ${n}.`, opened: (n) => `Ficha abierta: ${n}.`, closed: "Ficha cerrada.",
-    },
-    en: {
-      title: "Skill grimoire",
-      sub: "Design as the trunk branch; AI, programming and art as combinable branches.",
-      branches: "Branches", all: "All",
-      builds: "Builds · prepared loadouts", clear: "Clear all",
-      hint: "Pick a build to highlight what it combines. Select a skill or tool to open its sheet. Esc closes the sheet.",
-      empty: "Select a skill or a tool to open its sheet.",
-      skillsW: "skills", toolsW: "tools", rankW: "Rank",
-      skill: "Skill", tool: "Tool", branch: "Branch", trunk: "Trunk branch",
-      what: "What it brings", how: "How I apply it", when: "When to use it", whenBuild: "When to combine them",
-      branchTools: "Branch tools", branchSkills: "Branch skills",
-      inBuilds: "Appears in these builds", close: "Close sheet", inspector: "Detail sheet",
-      pickedSkills: "Skills", pickedTools: "Tools", noDoc: "Not documented",
-      buildOn: (n, s, t) => `Build “${n}” on: ${s} skills and ${t} tools highlighted.`,
-      buildOff: "Build off.", cleared: "Filters, build and sheet cleared.",
-      filter: (n) => `Branch filter: ${n}.`, opened: (n) => `Sheet opened: ${n}.`, closed: "Sheet closed.",
-    },
-  },
-  ranks: [
-    ["", "Novato", "Aprendiz", "Competente", "Avanzado", "Maestría"],
-    ["", "Novice", "Apprentice", "Competent", "Advanced", "Mastery"],
-  ],
-  branches: [
-    { id: "design", main: true, color: "#e0a63a", icon: "design",
-      name: ["Diseño y prototipado", "Design and prototyping"],
-      cls: ["Rama troncal · Maestro de mazmorra", "Trunk branch · Dungeon Master"],
-      text: ["Me gusta pensar en las reglas como el idioma del juego: tienen que ser claras, pero también dejar espacio para que el jugador las interprete y se sorprenda.",
-             "I like to think of rules as the language of a game: they have to be clear, while still leaving room for the player to interpret them and be surprised."] },
-    { id: "ai", color: "#a98bff", icon: "ai",
-      name: ["Inteligencia artificial", "Artificial intelligence"],
-      cls: ["Rama complementaria · Hechicero", "Supporting branch · Sorcerer"],
-      text: ["Estoy aprendiendo a usar la IA como una herramienta de exploración, no como un sustituto de las decisiones.",
-             "I am learning to use AI as a tool for exploration, not as a substitute for decision-making."] },
-    { id: "code", color: "#ee6a3c", icon: "code",
-      name: ["Programación", "Programming"],
-      cls: ["Rama complementaria · Artífice", "Supporting branch · Artificer"],
-      text: ["Programo lo suficiente para que una idea deje de ser una explicación y se convierta en algo que podamos jugar.",
-             "I code enough for an idea to stop being an explanation and become something we can play."] },
-    { id: "art", color: "#3fae8a", icon: "art",
-      name: ["Arte", "Art"],
-      cls: ["Rama complementaria · Cartógrafo", "Supporting branch · Cartographer"],
-      text: ["El arte me ayuda a pensar con claridad y a que una idea empiece a tener una identidad propia.",
-             "Art helps me think clearly and gives an idea the beginnings of its own identity."] },
-  ],
-  tools: [
-    ["unity", "design", "Unity", SK_IMG + "unity-logo.png"],
-    ["unreal", "design", "Unreal", SK_IMG + "Unreal.png"],
-    ["construct", "design", "Construct", SK_IMG + "construct-logo-DF244B4ECA-seeklogo.com.png"],
-    ["figma", "design", "Figma", SK_IMG + "Figma-logo.svg.png"],
-    ["miro", "design", "Miro", SK_IMG + "Miro.png"],
-    ["notion", "design", "Notion", SK_IMG + "Notion-logo.svg.png"],
-    ["copilot", "ai", "Copilot", SK_IMG + "IAs/microsoft-copilot.png"],
-    ["chatgpt", "ai", "ChatGPT", SK_IMG + "IAs/chatgpt-logo-png_seeklogo-465219.png"],
-    ["claude", "ai", "Claude", SK_IMG + "IAs/claude-logo-png_seeklogo-554534.png"],
-    ["gemini", "ai", "Gemini", SK_IMG + "IAs/Gemini-icon.png"],
-    ["csharp", "code", "C#", SK_IMG + "Programación/c sharp.png"],
-    ["blueprint", "code", "Unreal Blueprint", SK_IMG + "Programación/Unreal blueprint.png"],
-    ["html", "code", "HTML", SK_IMG + "Programación/Html.png"],
-    ["css", "code", "CSS", SK_IMG + "Programación/Css.png"],
-    ["js", "code", "JavaScript", SK_IMG + "Programación/Js.png"],
-    ["aseprite", "art", "Aseprite", SK_IMG + "Dibujo/Logo_Aseprite.svg.png"],
-    ["photoshop", "art", "Photoshop", SK_IMG + "Dibujo/Adobe_Photoshop_CC_icon.svg.png"],
-    ["illustrator", "art", "Illustrator", SK_IMG + "Dibujo/Adobe_Illustrator_CC_icon.svg.png"],
-  ].map(([id, branch, name, img]) => ({ id, branch, name, img })),
-  skills: [
-    skS("narrative", "design", 5, ["Diseño de narrativa", "Narrative design"],
-      ["Creo y estructuro historia, personajes, universo y diálogos integrados con las mecánicas y la experiencia del jugador.", "I create and structure story, characters, world and dialogue, integrated with the mechanics and the player experience."],
-      ["En Bugged Out estructuré los interrogatorios como un árbol de decisiones: cada respuesta cambia la presión sobre el sospechoso.", "In Bugged Out I structured interrogations as a decision tree: each answer shifts the pressure on the suspect."],
-      ["Cuando las decisiones del jugador deben tener consecuencias o el mundo tiene que explicar las reglas.", "When player choices must carry consequences or the world has to explain the rules."]),
-    skS("level", "design", 5, ["Level design", "Level design"],
-      ["Diseño espacios jugables, recorridos, retos, objetivos y ritmo para un nivel equilibrado y atractivo.", "I design playable spaces, routes, challenges, objectives and pacing for a balanced, engaging level."],
-      ["Dibujo el recorrido en un mapa cuadriculado, marco dónde empieza, descansa y se pone a prueba el jugador, y lo valido con un greybox.", "I sketch the route on a grid map, mark where the player starts, rests and is tested, and validate it with a greybox."],
-      ["Al enseñar una mecánica nueva o al dosificar tensión y descanso.", "When teaching a new mechanic or pacing tension and rest."]),
-    skS("systems", "design", 5, ["Diseño de sistemas", "Systems design"],
-      ["Diseño reglas, mecánicas, progresión y recursos, y cómo se relacionan entre sí.", "I design rules, mechanics, progression and resources, and how they relate to each other."],
-      ["Defino variables, estados y recursos en un esquema y compruebo la progresión con un prototipo antes de tocar el arte.", "I define variables, states and resources in a diagram and check progression with a prototype before touching art."],
-      ["Cuando varias mecánicas deben equilibrarse o hay progresión y recursos de por medio.", "When several mechanics must be balanced or progression and resources are involved."]),
-    skS("ux", "design", 5, ["UX/UI", "UX/UI"],
-      ["Diseño y optimizo la interacción para que interfaces, sistemas y mecánicas sean claras, intuitivas y accesibles.", "I design and optimise interaction so interfaces, systems and mechanics are clear, intuitive and accessible."],
-      ["Diseño flujos de interfaz en Figma y los pruebo con alguien nuevo para ver en qué punto duda.", "I design interface flows in Figma and test them with someone new to see where they hesitate."],
-      ["Cuando el jugador se pierde, no lee la información clave o hay que comunicar un sistema sin tutoriales largos.", "When the player gets lost, misses key information or a system must be communicated without long tutorials."]),
-    skS("proto", "design", 5, ["Prototipado y testeo", "Prototyping and testing"],
-      ["Creo prototipos para validar mecánicas, sistemas e ideas, detectando problemas antes de la implementación final.", "I build prototypes to validate mechanics, systems and ideas, spotting problems before final implementation."],
-      ["Monto un greybox con las reglas mínimas en Unity o Unreal, lo hago probar y ajusto un valor cada vez.", "I build a greybox with the minimum rules in Unity or Unreal, get it tested and adjust one value at a time."],
-      ["Al empezar una idea o ante una decisión discutible: probar antes que debatir.", "When starting an idea or facing a debatable decision: test before debating."]),
-    skS("docs", "design", 4, ["Documentación", "Documentation"],
-      ["Estructuro y mantengo la documentación de mecánicas, sistemas, niveles y procesos para facilitar la comunicación del equipo.", "I structure and maintain documentation of mechanics, systems, levels and processes to support team communication."],
-      ["Mantengo el GDD y los esquemas de sistemas para que programación y arte trabajen sobre la misma idea.", "I maintain the GDD and system diagrams so programming and art work from the same idea."],
-      ["En equipos multidisciplinares o cuando una decisión debe sobrevivir al paso del tiempo.", "In multidisciplinary teams or when a decision has to outlast the moment."]),
-    skS("gamif", "design", 4, ["Gamificación", "Gamification"],
-      ["Aplico principios y mecánicas de juego a experiencias interactivas para fomentar participación, motivación y logro de objetivos.", "I apply game design principles and mechanics to interactive experiences to encourage participation, motivation and goal achievement."],
-      ["Aplico objetivos, recompensas y progresión a experiencias que no son un juego, como los retos de un escape room.", "I apply goals, rewards and progression to experiences that are not games, such as escape room challenges."],
-      ["Cuando el objetivo es motivar o guiar a las personas fuera de un videojuego.", "When the goal is to motivate or guide people outside a video game."]),
-    skS("ai-fund", "ai", 3, ["Fundamentos de IA y ML", "AI and ML fundamentals"],
-      ["Comprendo y aplico conceptos básicos de Inteligencia Artificial y Machine Learning en procesos creativos.", "I understand and apply core Artificial Intelligence and Machine Learning concepts in creative processes."],
-      ["Repaso con el equipo qué es una herramienta de IA y qué no antes de incorporarla a una fase del proceso.", "I review with the team what an AI tool is and is not before bringing it into a stage of the process."],
-      ["Antes de introducir IA en un proyecto, para fijar expectativas y límites.", "Before bringing AI into a project, to set expectations and limits."]),
-    skS("prompting", "ai", 4, ["Prompting", "Prompting"],
-      ["Diseño y optimizo prompts para obtener resultados precisos y adaptados a cada necesidad creativa.", "I design and optimise prompts to get accurate results adapted to each creative need."],
-      ["Escribo prompts con contexto, formato y criterios de revisión para obtener resultados utilizables a la primera.", "I write prompts with context, format and review criteria to get usable results on the first try."],
-      ["Cuando una respuesta genérica no sirve y necesitas resultados repetibles.", "When a generic answer is not enough and you need repeatable results."]),
-    skS("ai-soft", "ai", 3, ["Herramientas de IA", "AI tools"],
-      ["Uso herramientas de IA para generar contenido, automatizar y apoyar procesos creativos.", "I use AI tools to generate content, automate tasks and support creative processes."],
-      ["Uso IA generativa para explorar variaciones y automatizar tareas repetitivas, siempre revisando el resultado.", "I use generative AI to explore variations and automate repetitive tasks, always reviewing the output."],
-      ["En ideación y tareas repetitivas, nunca para decidir por mí.", "In ideation and repetitive tasks, never to decide for me."]),
-    skS("ai-data", "ai", 3, ["Análisis de datos con IA", "Data analysis with AI"],
-      ["Aplico IA al análisis, interpretación y explotación de datos.", "I apply AI to the analysis, interpretation and use of data."],
-      ["Clasifico y resumo resultados de playtests con IA y contrasto los patrones con lo que observé en directo.", "I classify and summarise playtest results with AI and cross-check the patterns with what I saw live."],
-      ["Cuando hay mucho feedback cualitativo que ordenar con rapidez.", "When there is a lot of qualitative feedback to sort quickly."]),
-    skS("ai-opt", "ai", 2, ["Selección de herramientas", "Tool selection"],
-      ["Identifico, selecciono y aplico herramientas de IA según las necesidades de cada proyecto.", "I identify, select and apply AI tools according to each project's needs."],
-      ["Comparo herramientas según la necesidad del proyecto y elijo la que encaja, no la más de moda.", "I compare tools against a project's needs and pick the one that fits, not the trendiest."],
-      ["Al montar un flujo de trabajo o cuando una herramienta nueva promete resolverlo todo.", "When setting up a workflow or when a new tool promises to solve everything."]),
-    skS("csharp", "code", 4, ["C# (Unity)", "C# (Unity)"],
-      ["Programo mecánicas, sistemas e interacciones en Unity con C#.", "I program mechanics, systems and interactions in Unity with C#."],
-      ["Convierto una regla del GDD en algo jugable programando mecánicas y sistemas en Unity.", "I turn a GDD rule into something playable by programming mechanics and systems in Unity."],
-      ["Cuando una regla ya definida necesita comprobarse jugando.", "When an already defined rule needs to be checked by playing."]),
-    skS("blueprint", "code", 3, ["Blueprints (Unreal)", "Blueprints (Unreal)"],
-      ["Creo mecánicas y sistemas para videojuegos con Blueprints en Unreal Engine.", "I create game mechanics and systems with Blueprints in Unreal Engine."],
-      ["En Hotel Alighieri implementé con Blueprints la lógica de puzles y eventos de terror.", "In Hotel Alighieri I implemented puzzle and horror event logic with Blueprints."],
-      ["Para prototipar lógica de puzles y eventos con rapidez en Unreal.", "To prototype puzzle and event logic quickly in Unreal."]),
-    skS("web", "code", 3, ["HTML, CSS y JS", "HTML, CSS and JS"],
-      ["Creo páginas web con HTML, CSS y JavaScript, trabajando diseño y funcionalidad.", "I build websites with HTML, CSS and JavaScript, working on both design and functionality."],
-      ["Este mismo portfolio está hecho con HTML, CSS y JavaScript: diseño y funcionalidad a la vez.", "This portfolio is built with HTML, CSS and JavaScript: design and functionality together."],
-      ["Para portfolios, herramientas web y prototipos de interfaz.", "For portfolios, web tools and interface prototypes."]),
-    skS("cpp", "code", 1, ["C++ (aprendiendo)", "C++ (learning)"],
-      ["Estoy aprendiendo C++ para ampliar mi base de programación.", "I am learning C++ to widen my programming foundation."],
-      ["Ejercicios pequeños para entender mejor cómo funciona un motor por dentro.", "Small exercises to better understand how an engine works inside."],
-      ["En aprendizaje; aún sin proyectos documentados.", "In progress; no documented projects yet."]),
-    skS("pixel", "art", 4, ["Pixel art", "Pixel art"],
-      ["Creo sprites, objetos y pequeños elementos visuales en pixel art para videojuegos.", "I create sprites, objects and small visual elements in pixel art for video games."],
-      ["Hago sprites y pequeños objetos en Aseprite para dar identidad a un prototipo desde el primer día.", "I make sprites and small objects in Aseprite to give a prototype an identity from day one."],
-      ["Cuando un prototipo necesita identidad visual rápida y barata.", "When a prototype needs a quick, cheap visual identity."]),
-    skS("sketch", "art", 3, ["Bocetado", "Sketching"],
-      ["Uso bocetos sencillos para representar y desarrollar ideas antes de llevarlas a una versión más elaborada.", "I use simple sketches to represent and develop ideas before turning them into a more polished version."],
-      ["Bocetos rápidos a lápiz para discutir una idea antes de llevarla a una versión limpia.", "Quick pencil sketches to discuss an idea before taking it to a clean version."],
-      ["Al explorar ideas o alinear al equipo antes de producir.", "When exploring ideas or aligning the team before producing."]),
-    skS("maps", "art", 3, ["Diseño de mapas", "Map design"],
-      ["Creo mapas y niveles cuadriculados organizando espacios, recorridos y elementos del escenario.", "I create grid-based maps and levels, organising spaces, routes and set elements."],
-      ["Diseño mapas y niveles cuadriculados para organizar espacios, recorridos y elementos del escenario.", "I design grid-based maps and levels to organise spaces, routes and set elements."],
-      ["Al planificar un nivel antes de construirlo en el motor.", "When planning a level before building it in the engine."]),
-    skS("visdoc", "art", 3, ["Documentación visual", "Visual documentation"],
-      ["Uso dibujos y esquemas para explicar mecánicas, diseños y conceptos de forma visual.", "I use drawings and diagrams to explain mechanics, designs and concepts visually."],
-      ["Dibujo esquemas y diagramas para explicar una mecánica al equipo sin escribir un párrafo.", "I draw diagrams to explain a mechanic to the team without writing a paragraph."],
-      ["Cuando un texto largo no comunica una mecánica con claridad.", "When a long text does not communicate a mechanic clearly."]),
-  ],
-  builds: [
-    skB("prototype", "⚡", ["Prototipo jugable en horas", "Playable prototype in hours"],
-      ["Empiezo por las reglas mínimas y un greybox para probar el game feel en pantalla antes de invertir tiempo en arte final.", "I start with the minimum rules and a greybox to test game feel on screen before investing time in final art."],
-      ["Defino las variables en un esquema, programo el greybox en Unity o Unreal, lo pruebo y ajusto un valor cada vez.", "I define the variables in a diagram, program the greybox in Unity or Unreal, test it and adjust one value at a time."],
-      ["Al validar una mecánica nueva con poco tiempo o cuando el equipo discute una idea.", "When validating a new mechanic on a short timeline or when the team debates an idea."],
-      ["systems", "proto", "csharp", "blueprint"], ["unity", "unreal", "csharp", "blueprint"]),
-    skB("narrative", "📖", ["Narrativa interactiva y atmósfera", "Interactive narrative and atmosphere"],
-      ["Conecto estructura de decisiones, tensión espacial y dirección visual para que el escenario comunique tanto como el texto.", "I connect decision structures, spatial tension and visual direction so the setting communicates as much as the text."],
-      ["Escribo el árbol de decisiones, planifico el recorrido en un mapa y bocetoyo o hago sprites que refuercen el tono.", "I write the decision tree, plan the route on a map and sketch or make sprites that reinforce the tone."],
-      ["En aventuras narrativas o proyectos donde la atmósfera y la historia son el núcleo.", "In narrative adventures or projects where atmosphere and story are the core."],
-      ["narrative", "level", "pixel", "sketch"], ["figma", "aseprite", "photoshop"]),
-    skB("research", "🔍", ["Diseño basado en datos e investigación", "Data-informed design and research"],
-      ["Cruzo observación directa en playtests con prototipos de interfaz y apoyo de IA para eliminar fricciones sin perder profundidad.", "I combine direct playtest observation with interface prototypes and AI support to remove friction without losing depth."],
-      ["Prototipo la interfaz en Figma, observo la prueba, clasifico el feedback con IA y contrasto con lo que vi en directo.", "I prototype the interface in Figma, observe the test, classify the feedback with AI and cross-check with what I saw live."],
-      ["Tras un playtest con mucho feedback o al pulir una interfaz.", "After a playtest with a lot of feedback or when polishing an interface."],
-      ["ux", "proto", "ai-fund", "ai-data"], ["figma", "chatgpt", "gemini"]),
-    skB("physical", "🎲", ["Experiencia física / Escape room", "Physical experience / Escape room"],
-      ["Diseño cadenas de retos y pistas donde el espacio guía al jugador sin necesidad de tutoriales.", "I design chains of challenges and clues where space guides players without tutorials."],
-      ["Planteo el recorrido en un esquema, pruebo con grupos reales, observo dónde buscan y recoloco las pistas.", "I lay out the route in a diagram, test with real groups, watch where they search and reposition the clues."],
-      ["En experiencias presenciales o cuando las pistas deben ser parte del propio espacio.", "In in-person experiences or when clues must be part of the space itself."],
-      ["narrative", "level", "proto", "docs"], ["miro", "notion"]),
-  ],
-};
-
-const SK_MAP = {
-  skill: new Map(SK.skills.map((item) => [item.id, item])),
-  tool: new Map(SK.tools.map((item) => [item.id, item])),
-  branch: new Map(SK.branches.map((item) => [item.id, item])),
-};
-const skSel = { branch: "all", build: "", pick: null, bound: false };
-const skU = () => SK.ui[language === "en" ? "en" : "es"];
-const skBuild = () => SK.builds.find((item) => item.id === skSel.build) || null;
-const skPips = (n) => `<span class="sk-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
-const skChip = (attr, id, label) => `<button type="button" class="sk-chip" ${attr}="${id}">${label}</button>`;
-const skBranchOfPick = (pick) => (pick.type === "skill" ? SK_MAP.skill.get(pick.id).branch : SK_MAP.tool.get(pick.id).branch);
-
-function skFixImages(scope) {
-  scope.querySelectorAll("img[data-sk-img]").forEach((img) => {
-    const fallback = () => {
-      const mark = document.createElement("span");
-      mark.className = "sk-initials";
-      mark.textContent = (img.dataset.skImg || "").replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
-      img.replaceWith(mark);
-    };
-    img.addEventListener("error", fallback, { once: true });
-    if (img.complete && !img.naturalWidth) fallback();
-  });
-}
-
-function skInspectorHtml(U) {
-  const pick = skSel.pick;
-  if (!pick) return `<p class="sk-empty">${U.empty}</p>`;
-  const buildsOf = (type, id) => SK.builds.filter((item) => (type === "skill" ? item.skills : item.tools).includes(id));
-  const buildChips = (list) => (list.length
-    ? `<h4>${U.inBuilds}</h4><div class="sk-chips">${list.map((item) => skChip("data-pick-build", item.id, `${item.icon} ${skT(item.name)}`)).join("")}</div>`
-    : "");
-  if (pick.type === "skill") {
-    const skill = SK_MAP.skill.get(pick.id);
-    const branch = SK_MAP.branch.get(skill.branch);
-    const tools = SK.tools.filter((tool) => tool.branch === skill.branch);
-    return `
-      <p class="sk-i-kind">${U.skill} · ${skT(branch.name)}${branch.main ? ` · ${U.trunk}` : ""}</p>
-      <h3 class="sk-i-title" tabindex="-1">${skT(skill.name)}</h3>
-      <p class="sk-i-rank">${skPips(skill.level)}<span>${U.rankW} ${skill.level}/5 · ${SK.ranks[language === "en" ? 1 : 0][skill.level]}</span></p>
-      <h4>${U.what}</h4><p>${skT(skill.what)}</p>
-      <h4>${U.how}</h4><p>${skT(skill.how)}</p>
-      <h4>${U.when}</h4><p>${skT(skill.when)}</p>
-      <h4>${U.branchTools}</h4><div class="sk-chips">${tools.map((tool) => skChip("data-pick-tool", tool.id, tool.name)).join("")}</div>
-      ${buildChips(buildsOf("skill", skill.id))}`;
-  }
-  const tool = SK_MAP.tool.get(pick.id);
-  const branch = SK_MAP.branch.get(tool.branch);
-  const related = SK.skills.filter((skill) => skill.branch === tool.branch);
-  return `
-    <p class="sk-i-kind">${U.tool} · ${skT(branch.name)}</p>
-    <div class="sk-i-tool"><span class="sk-i-logo"><img src="${tool.img}" alt="" data-sk-img="${tool.name}"></span><h3 class="sk-i-title" tabindex="-1">${tool.name}</h3></div>
-    <h4>${U.branch}</h4><p>${skT(branch.name)} — ${skT(branch.text)}</p>
-    <h4>${U.branchSkills}</h4><div class="sk-chips">${related.map((skill) => skChip("data-pick-skill", skill.id, skT(skill.name))).join("")}</div>
-    ${buildChips(buildsOf("tool", tool.id))}`;
-}
-
-function skPaint(root) {
-  const U = skU();
-  const build = skBuild();
-  const pick = skSel.pick;
-
-  root.querySelectorAll(".sk-filter").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.branch === skSel.branch)));
-  root.querySelectorAll(".sk-branch").forEach((el) => { el.hidden = skSel.branch !== "all" && el.dataset.branch !== skSel.branch; });
-  root.querySelectorAll(".sk-build").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.build === skSel.build)));
-  root.querySelectorAll("[data-skill], [data-tool]").forEach((el) => {
-    const isSkill = el.dataset.skill != null;
-    const id = isSkill ? el.dataset.skill : el.dataset.tool;
-    const inBuild = Boolean(build) && (isSkill ? build.skills : build.tools).includes(id);
-    el.classList.toggle("is-in-build", inBuild);
-    el.classList.toggle("is-dimmed", Boolean(build) && !inBuild);
-    el.setAttribute("aria-pressed", String(Boolean(pick) && pick.type === (isSkill ? "skill" : "tool") && pick.id === id));
-  });
-
-  const panel = root.querySelector(".sk-build-panel");
-  if (!build) {
-    panel.hidden = true;
-    panel.innerHTML = "";
-  } else {
-    panel.hidden = false;
-    panel.innerHTML = `
-      <h3>${build.icon} ${skT(build.name)}</h3>
-      <p>${skT(build.what)}</p>
-      <dl>
-        <div><dt>${U.how}</dt><dd>${skT(build.how)}</dd></div>
-        <div><dt>${U.whenBuild}</dt><dd>${skT(build.when)}</dd></div>
-      </dl>
-      <p class="sk-panel-label">${U.pickedSkills}</p>
-      <div class="sk-chips">${build.skills.map((id) => skChip("data-pick-skill", id, skT(SK_MAP.skill.get(id).name))).join("")}</div>
-      <p class="sk-panel-label">${U.pickedTools}</p>
-      <div class="sk-chips">${build.tools.map((id) => skChip("data-pick-tool", id, SK_MAP.tool.get(id).name)).join("")}</div>`;
-  }
-
-  const inspector = root.querySelector(".sk-inspector");
-  const body = inspector.querySelector(".sk-i-body");
-  body.innerHTML = skInspectorHtml(U);
-  skFixImages(body);
-  const color = pick ? SK_MAP.branch.get(skBranchOfPick(pick)).color : "#d9a441";
-  inspector.style.setProperty("--c", color);
-  inspector.classList.toggle("is-open", Boolean(pick));
-  root.classList.toggle("is-sheet", Boolean(pick));
-
-  root.querySelector(".sk-clear").disabled = !build && !pick && skSel.branch === "all";
-}
-
-function skBind(root) {
-  const status = root.querySelector(".sk-status");
-  const say = (message) => {
-    status.textContent = "";
-    window.setTimeout(() => { status.textContent = message; }, 30);
-  };
-  const focusSheet = () => root.querySelector(".sk-i-title, .sk-empty")?.focus({ preventScroll: true });
-  const pickName = (pick) => (pick.type === "skill" ? skT(SK_MAP.skill.get(pick.id).name) : SK_MAP.tool.get(pick.id).name);
-
-  const setBuild = (id, force) => {
-    skSel.build = !force && skSel.build === id ? "" : id;
-    const build = skBuild();
-    if (build) {
-      window.pmmGame?.claim?.("skills:build:" + build.id, 1);
-      say(skU().buildOn(skT(build.name), build.skills.length, build.tools.length));
-    } else say(skU().buildOff);
-    skPaint(root);
-  };
-  const setPick = (type, id, force) => {
-    const same = skSel.pick && skSel.pick.type === type && skSel.pick.id === id;
-    skSel.pick = same && !force ? null : { type, id };
-    if (skSel.pick) {
-      const branch = skBranchOfPick(skSel.pick);
-      if (skSel.branch !== "all" && skSel.branch !== branch) skSel.branch = "all";
-      window.pmmGame?.claim?.("skills:inspect", 1);
-      say(skU().opened(pickName(skSel.pick)));
-    } else say(skU().closed);
-    skPaint(root);
-  };
-
-  root.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button || !root.contains(button)) return;
-    const d = button.dataset;
-    if (d.branch) {
-      skSel.branch = d.branch;
-      if (skSel.pick && d.branch !== "all" && skBranchOfPick(skSel.pick) !== d.branch) skSel.pick = null;
-      skPaint(root);
-      say(skU().filter(d.branch === "all" ? skU().all : skT(SK_MAP.branch.get(d.branch).name)));
-    } else if (d.build) setBuild(d.build, false);
-    else if (button.classList.contains("sk-clear")) {
-      skSel.branch = "all"; skSel.build = ""; skSel.pick = null;
-      skPaint(root);
-      say(skU().cleared);
-    } else if (button.classList.contains("sk-close")) {
-      const last = skSel.pick;
-      skSel.pick = null;
-      skPaint(root);
-      say(skU().closed);
-      if (last) root.querySelector(last.type === "skill" ? `[data-skill="${last.id}"]` : `[data-tool="${last.id}"]`)?.focus();
-    } else if (d.skill) setPick("skill", d.skill, false);
-    else if (d.tool) setPick("tool", d.tool, false);
-    else if (d.pickSkill) { setPick("skill", d.pickSkill, true); focusSheet(); }
-    else if (d.pickTool) { setPick("tool", d.pickTool, true); focusSheet(); }
-    else if (d.pickBuild) { setBuild(d.pickBuild, true); focusSheet(); }
-  });
-
-  if (!skSel.bound) {
-    skSel.bound = true;
-    document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !skSel.pick) return;
-      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
-      const live = document.querySelector("#skills-list .sk");
-      if (!live || !live.contains(document.activeElement)) return;
-      const last = skSel.pick;
-      skSel.pick = null;
-      skPaint(live);
-      live.querySelector(last.type === "skill" ? `[data-skill="${last.id}"]` : `[data-tool="${last.id}"]`)?.focus();
-    });
-    document.addEventListener("click", (event) => {
-      if (!window.matchMedia("(max-width: 900px)").matches || !skSel.pick) return;
-      if (typeof modalBackdrop !== "undefined" && modalBackdrop && !modalBackdrop.hidden) return;
-      const live = document.querySelector("#skills-list .sk");
-      const inspector = live?.querySelector(".sk-inspector.is-open");
-      if (!live || !inspector || inspector.contains(event.target)) return;
-      if (event.target.closest?.("#skills-list .sk [data-skill], #skills-list .sk [data-tool]")) return;
-      skSel.pick = null;
-      skPaint(live);
-      const liveStatus = live.querySelector(".sk-status");
-      if (liveStatus) {
-        liveStatus.textContent = "";
-        window.setTimeout(() => { if (liveStatus.isConnected) liveStatus.textContent = skU().closed; }, 30);
-      }
-    });
-  }
-}
-
-function renderSkills() {
-  const target = $("#skills-list");
-  if (!target) return;
-  const U = skU();
-
-  const filters = [["all", U.all], ...SK.branches.map((b) => [b.id, skT(b.name)])]
-    .map(([id, label]) => `<button type="button" class="sk-filter" data-branch="${id}" aria-pressed="false">${label}</button>`).join("");
-
-  const builds = SK.builds.map((b) => `
-    <button type="button" class="sk-build" data-build="${b.id}" aria-pressed="false">
-      <span class="sk-build-ico" aria-hidden="true">${b.icon}</span>
-      <span class="sk-build-name">${skT(b.name)}</span>
-      <span class="sk-build-meta">${b.skills.length} ${U.skillsW} · ${b.tools.length} ${U.toolsW}</span>
-    </button>`).join("");
-
-  const branches = SK.branches.map((b) => {
-    const skills = SK.skills.filter((s) => s.branch === b.id).map((s) => `
-      <li><button type="button" class="sk-skill" data-skill="${s.id}" aria-pressed="false">
-        <span class="sk-skill-name">${skT(s.name)}</span>
-        <span class="sk-skill-rank"><b>${U.rankW} ${s.level}</b>${skPips(s.level)}</span>
-      </button></li>`).join("");
-    const tools = SK.tools.filter((t) => t.branch === b.id).map((t) => `
-      <li><button type="button" class="sk-tool" data-tool="${t.id}" aria-pressed="false" aria-label="${t.name}">
-        <img src="${t.img}" alt="" data-sk-img="${t.name}"><span class="sk-tool-name">${t.name}</span>
-      </button></li>`).join("");
-    return `
-      <article class="sk-branch${b.main ? " is-main" : ""}" data-branch="${b.id}" style="--c:${b.color}">
-        <header class="sk-branch-head">
-          <span class="sk-ico">${SK_ICONS[b.icon]}</span>
-          <div><p class="sk-tag">${skT(b.cls)}</p><h3>${skT(b.name)}</h3></div>
-          <span class="sk-count">${SK.skills.filter((s) => s.branch === b.id).length} ${U.skillsW}</span>
-        </header>
-        <p class="sk-branch-text">${skT(b.text)}</p>
-        <ul class="sk-skills">${skills}</ul>
-        <div class="sk-tools-wrap"><p class="sk-panel-label">${U.branchTools}</p><ul class="sk-tools">${tools}</ul></div>
-      </article>`;
-  }).join("");
-
-  target.innerHTML = `
-    <div class="sk">
-      <div class="sk-hud">
-        <div><b>${U.title}</b><span>${U.sub}</span></div>
-        <button type="button" class="sk-clear">${U.clear}</button>
-      </div>
-      <div class="sk-controls">
-        <div class="sk-row" role="group" aria-label="${U.branches}"><span class="sk-label">${U.branches}</span><div class="sk-filters">${filters}</div></div>
-        <div class="sk-row" role="group" aria-label="${U.builds}"><span class="sk-label">${U.builds}</span><div class="sk-builds">${builds}</div></div>
-        <div class="sk-build-panel" hidden></div>
-      </div>
-      <div class="sk-layout">
-        <div class="sk-branches">${branches}</div>
-        <aside class="sk-inspector" id="sk-inspector" aria-label="${U.inspector}">
-          <button type="button" class="sk-close" aria-label="${U.close}">×</button>
-          <div class="sk-i-body"></div>
-        </aside>
-      </div>
-      <p class="sk-hint">${U.hint}</p>
-      <p class="sk-status sr-only" role="status" aria-live="polite"></p>
-    </div>`;
-
-  const root = target.querySelector(".sk");
-  skFixImages(root);
-  skBind(root);
-  skPaint(root);
-}
-
-// Sustituye el renderizador antiguo antes de DOMContentLoaded.
-window.renderSkills = renderSkills;
-
 /* ==========================================================================
-   HABILIDADES (GX) · integración en script.js
-   La implementación sustituye window.renderSkills y conserva el cambio ES/EN.
+   HABILIDADES · COMPONENTE INTEGRADO
+   La lógica vive en main.js para evitar una dependencia JavaScript separada.
+   ========================================================================== */
+/* ==========================================================================
+   HABILIDADES · versión simple y visual (prefijo sx2-)
+   Se carga DESPUÉS de main.js y sustituye a window.renderSkills.
+   Estructura: 4 áreas (tarjetas con imagen) → lista de habilidades → ficha.
    ========================================================================== */
 (() => {
   "use strict";
 
   const IMG = "Imagenes/Habilidades/Aplicaciones/";
+  const COVER = "Imagenes/Habilidades/";
 
-  /* ---------- Textos de interfaz ---------- */
   const UI = {
     es: {
-      title: "Mapa de habilidades",
-      sub: "Diseño es mi rama principal. IA, programación y arte la complementan para que pueda probar, explicar y construir mis ideas.",
-      branches: "Ramas", skills: "habilidades", tools: "herramientas", branch: "rama", branchesW: "ramas",
-      main: "Rama principal", support: "Rama complementaria",
-      legend: "Nivel de dominio",
-      levels: ["", "Aprendiendo", "Básico", "Intermedio", "Avanzado", "Experto"],
+      steps: ["Elige una clase", "Escoge una habilidad", "Lee su ficha"],
+      cls: "Clase", lvl: "Nv", mod: "mod", roll: "Tirar d20", rollTip: "Prueba de habilidad: d20 + modificador", crit: "¡Crítico!", fumble: "Pifia",
+      tabs: "Áreas de habilidades",
+      main: "Clase principal",
+      skills: "habilidades",
       avg: "Nivel medio",
-      skillsTitle: "Habilidades", toolsTitle: "Herramientas de la rama",
-      what: "Qué es", how: "Cómo la aplico", withTools: "Herramientas",
-      expand: "Expandir todo", collapse: "Contraer todo",
-      hint: "Pulsa una habilidad para ver el detalle. Usa las flechas ← → para cambiar de rama.",
-      usedIn: "Usada en",
+      pick: "Habilidades de esta clase",
+      levelsHint: "El modificador y las gemas indican el nivel, de 1 a 5.",
+      what: "Qué es",
+      how: "Cómo la aplico",
+      toolsUsed: "Herramientas que uso",
+      noTools: "No necesita una herramienta fija: es criterio y conocimiento.",
+      tools: "Inventario de esta clase",
+      toolsHint: "Pulsa un objeto para ver qué habilidades lo usan.",
+      showing: "Mostrando habilidades con",
+      clear: "Quitar filtro",
+      uses: (n) => (n === 1 ? "1 habilidad" : `${n} habilidades`),
+      levels: ["", "Aprendiz", "Básico", "Competente", "Avanzado", "Experto"],
     },
     en: {
-      title: "Skill map",
-      sub: "Design is my main branch. AI, programming and art complement it so I can test, explain and build my ideas.",
-      branches: "Branches", skills: "skills", tools: "tools", branch: "branch", branchesW: "branches",
-      main: "Core branch", support: "Supporting branch",
-      legend: "Mastery level",
-      levels: ["", "Learning", "Basic", "Intermediate", "Advanced", "Expert"],
+      steps: ["Pick a class", "Choose a skill", "Read its sheet"],
+      cls: "Class", lvl: "Lv", mod: "mod", roll: "Roll d20", rollTip: "Skill check: d20 + modifier", crit: "Critical!", fumble: "Fumble",
+      tabs: "Skill areas",
+      main: "Main class",
+      skills: "skills",
       avg: "Average level",
-      skillsTitle: "Skills", toolsTitle: "Branch tools",
-      what: "What it is", how: "How I apply it", withTools: "Tools",
-      expand: "Expand all", collapse: "Collapse all",
-      hint: "Tap a skill to see the details. Use the ← → arrow keys to switch branch.",
-      usedIn: "Used in",
+      pick: "Skills in this class",
+      levelsHint: "The modifier and gems show the level, from 1 to 5.",
+      what: "What it is",
+      how: "How I apply it",
+      toolsUsed: "Tools I use",
+      noTools: "No fixed tool needed: it is judgement and knowledge.",
+      tools: "Inventory of this class",
+      toolsHint: "Press an item to see which skills use it.",
+      showing: "Showing skills that use",
+      clear: "Clear filter",
+      uses: (n) => (n === 1 ? "1 skill" : `${n} skills`),
+      levels: ["", "Apprentice", "Basic", "Proficient", "Advanced", "Expert"],
     },
   };
 
-  /* ---------- Datos ----------
-     n: nombre · l: nivel 1-5 · d: qué es · h: cómo la aplico · t: herramientas (nombres de la rama) */
-  const BRANCHES = [
+  const ICON = {
+    design: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5" opacity=".55"/></svg>',
+    ai: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+    code: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg>',
+    art: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1.1 1.7-2.2-.5-1.1.1-2.6 1.6-2.6H17a4 4 0 0 0 4-4c0-5-4-9.2-9-9.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
+  };
+
+  const D20 = '<svg class="sx2-d20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><path d="M12 2.5 7.8 14.2h8.4zM3.5 7.5l4.3 6.7M20.5 7.5l-4.3 6.7M7.8 14.2 12 21.5l4.2-7.3"/></svg>';
+
+  /* n: nombre · l: nivel 1-5 · d: qué es · h: cómo la aplico · t: herramientas */
+  const AREAS = [
     {
-      id: "design", color: "#e0a63a", main: true,
-      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2z"/><path d="M12 2.5v19M3.5 7.2l17 9.6M20.5 7.2l-17 9.6"/></svg>',
+      id: "design", color: "#e3b95c", main: true, icon: ICON.design,
+      cover: COVER + "Diseño de videojuegos.gif",
       name: ["Diseño y prototipado", "Design and prototyping"],
       text: [
-        "Mi base. Pienso las reglas como el idioma del juego: tienen que ser claras, pero dejar espacio para que el jugador las interprete y se sorprenda.",
-        "My foundation. I see rules as the language of the game: they must be clear, yet leave room for the player to interpret them and be surprised.",
+        "Mi base. Pienso las reglas como el idioma del juego: claras, pero con espacio para que el jugador las interprete y se sorprenda.",
+        "My foundation. I see rules as the language of a game: clear, yet leaving room for the player to interpret them and be surprised.",
       ],
       skills: [
         { n: ["Diseño de narrativa", "Narrative design"], l: 5,
@@ -9922,8 +7482,8 @@ window.renderSkills = renderSkills;
       ],
     },
     {
-      id: "ai", color: "#a98bff",
-      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+      id: "ai", color: "#b79cff", icon: ICON.ai,
+      cover: COVER + "Inteligencia Artificial.png",
       name: ["Inteligencia artificial", "Artificial intelligence"],
       text: [
         "La uso para explorar y automatizar, nunca para decidir por mí. Siempre reviso y adapto el resultado.",
@@ -9959,8 +7519,8 @@ window.renderSkills = renderSkills;
       ],
     },
     {
-      id: "code", color: "#ee6a3c",
-      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/></svg>',
+      id: "code", color: "#f0784a", icon: ICON.code,
+      cover: COVER + "Programacion.jpg",
       name: ["Programación", "Programming"],
       text: [
         "Lo justo para que una idea se pueda jugar: prototipar mecánicas y comunicarme bien con el equipo técnico.",
@@ -9993,8 +7553,8 @@ window.renderSkills = renderSkills;
       ],
     },
     {
-      id: "art", color: "#3fae8a",
-      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-2 5-4l8.5-8.5a2.1 2.1 0 00-3-3L6 13c-2 0-2 3-2 7z"/><path d="M13.5 6.5l3 3"/></svg>',
+      id: "art", color: "#4fc4a0", icon: ICON.art,
+      cover: COVER + "Arte.gif",
       name: ["Arte", "Art"],
       text: [
         "Me ayuda a pensar con claridad y a dar identidad propia a una idea, sin depender de nadie para enseñarla.",
@@ -10026,33 +7586,40 @@ window.renderSkills = renderSkills;
     },
   ];
 
-  /* ---------- Utilidades ---------- */
-  let active = 0;
-  const openSkills = new Set(); // claves "rama:índice" desplegadas
+  /* ---------- Estado y utilidades ---------- */
+  const state = { c: 0, s: AREAS.map(() => 0), tool: null, roll: null };
+  let target = null;
+  let rollTimer = 0;
 
-  const lang = () => (typeof language !== "undefined" && language === "en" ? 1 : 0);
-  const tr = (a) => a[lang()];
+  const isEn = () => typeof language !== "undefined" && language === "en";
+  const U = () => UI[isEn() ? "en" : "es"];
+  const tx = (pair) => pair[isEn() ? 1 : 0];
   const esc = (v) =>
     String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const avg = (b) => b.skills.reduce((s, k) => s + k.l, 0) / b.skills.length;
+  const avg = (area) => area.skills.reduce((sum, sk) => sum + sk.l, 0) / area.skills.length;
+  const initials = (name) => name.replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
+  const pips = (n) =>
+    `<span class="sx2-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
 
-  const meter = (n) =>
-    `<span class="gx-meter" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
-
-  function toolImg(branch, name) {
-    const found = branch.tools.find((t) => t[0] === name);
-    if (!found) return `<b class="gx-initials" aria-hidden="true">${esc(name.slice(0, 2).toUpperCase())}</b>`;
-    return `<img src="${esc(found[1])}" alt="" loading="lazy" data-gx-name="${esc(name)}">`;
+  function toolImg(area, name) {
+    const found = area.tools.find((t) => t[0] === name);
+    if (!found) return `<b class="sx2-initials" aria-hidden="true">${esc(initials(name))}</b>`;
+    return `<img src="${esc(found[1])}" alt="" loading="lazy" data-media-fallback="1" data-sx-img="${esc(name)}">`;
   }
 
+  /* Si una imagen falla: el logo pasa a iniciales y la portada simplemente se oculta. */
   function fixImages(scope) {
-    scope.querySelectorAll("img[data-gx-name]").forEach((img) => {
+    scope.querySelectorAll("img[data-sx-img], img[data-sx-cover]").forEach((img) => {
       const fallback = () => {
-        const b = document.createElement("b");
-        b.className = "gx-initials";
-        b.setAttribute("aria-hidden", "true");
-        b.textContent = img.dataset.gxName.replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
-        img.replaceWith(b);
+        if (img.hasAttribute("data-sx-cover")) {
+          img.hidden = true;
+          return;
+        }
+        const badge = document.createElement("b");
+        badge.className = "sx2-initials";
+        badge.setAttribute("aria-hidden", "true");
+        badge.textContent = initials(img.dataset.sxImg || "");
+        img.replaceWith(badge);
       };
       img.addEventListener("error", fallback, { once: true });
       if (img.complete && !img.naturalWidth) fallback();
@@ -10060,208 +7627,661 @@ window.renderSkills = renderSkills;
   }
 
   /* ---------- Plantillas ---------- */
-  function statsHTML(u) {
-    const totalSkills = BRANCHES.reduce((s, b) => s + b.skills.length, 0);
-    const totalTools = BRANCHES.reduce((s, b) => s + b.tools.length, 0);
-    const items = [
-      [BRANCHES.length, u.branchesW],
-      [totalSkills, u.skills],
-      [totalTools, u.tools],
-    ];
-    return items.map(([n, w]) => `<li><b>${n}</b><span>${w}</span></li>`).join("");
+  function stepsHTML(u) {
+    return `<ol class="sx2-steps">${u.steps.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join("")}</ol>`;
   }
 
   function tabsHTML(u) {
-    return BRANCHES.map((b, idx) => {
-      const on = idx === active;
+    return AREAS.map((area, i) => {
+      const on = i === state.c;
+      const a = avg(area);
       return `
-        <button type="button" role="tab" class="gx-tab" id="gx-tab-${idx}" aria-controls="gx-panel"
-          aria-selected="${on}" tabindex="${on ? 0 : -1}" style="--c:${b.color}">
-          <span class="gx-tab-ico" aria-hidden="true">${b.icon}</span>
-          <span class="gx-tab-txt">
-            <span class="gx-tab-name">${esc(tr(b.name))}</span>
-            <span class="gx-tab-meta">${b.skills.length} ${u.skills} · ${b.tools.length} ${u.tools}</span>
+        <button type="button" role="tab" class="sx2-tab${area.main ? " is-main" : ""}" id="sx2-tab-${i}"
+          aria-selected="${on}" aria-controls="sx2-panel" tabindex="${on ? 0 : -1}" data-sx-tab="${i}" style="--c:${area.color}">
+          <span class="sx2-tab-cover" aria-hidden="true">
+            <img src="${esc(area.cover)}" alt="" loading="lazy" data-media-fallback="1" data-sx-cover>
+            <span class="sx2-tab-ico">${area.icon}</span>
+            <span class="sx2-tab-lvl">${esc(u.lvl)} ${Math.round(a)}</span>
+            ${area.main ? `<span class="sx2-badge">${esc(u.main)}</span>` : ""}
           </span>
-          ${b.main ? `<span class="gx-tab-star" title="${esc(u.main)}" aria-label="${esc(u.main)}">★</span>` : ""}
+          <span class="sx2-tab-body">
+            <span class="sx2-class">${esc(u.cls)}</span>
+            <span class="sx2-tab-name">${esc(tx(area.name))}</span>
+            <span class="sx2-tab-meta">${area.skills.length} ${esc(u.skills)} · ${esc(u.avg)} ${a.toFixed(1)}/5</span>
+            <span class="sx2-bar" aria-hidden="true"><i style="width:${(a / 5) * 100}%"></i></span>
+          </span>
         </button>`;
     }).join("");
   }
 
-  function skillHTML(b, s, idx, u) {
-    const key = `${b.id}:${idx}`;
-    const open = openSkills.has(key);
-    const levelName = u.levels[s.l];
-    const tools = s.t.length
-      ? `<div class="gx-detail-block"><h5>${u.withTools}</h5>
-           <ul class="gx-chips">${s.t.map((n) => `<li class="gx-chip">${toolImg(b, n)}<span>${esc(n)}</span></li>`).join("")}</ul>
-         </div>`
-      : "";
-    return `
-      <li class="gx-skill${open ? " is-open" : ""}" data-level="${s.l}">
-        <h4 class="gx-skill-h">
-          <button type="button" class="gx-skill-btn" id="gx-sb-${b.id}-${idx}" aria-expanded="${open}"
-            aria-controls="gx-sd-${b.id}-${idx}" data-key="${key}">
-            <span class="gx-skill-main">
-              <span class="gx-skill-name">${esc(tr(s.n))}</span>
-              <span class="gx-skill-short">${esc(tr(s.d))}</span>
-            </span>
-            <span class="gx-skill-level">
-              ${meter(s.l)}
-              <span class="gx-level-name">${esc(levelName)}</span>
-            </span>
-            <span class="gx-chev" aria-hidden="true"></span>
-          </button>
-        </h4>
-        <div class="gx-skill-detail" id="gx-sd-${b.id}-${idx}" role="region" aria-labelledby="gx-sb-${b.id}-${idx}"${open ? "" : " hidden"}>
-          <div class="gx-detail-block"><h5>${u.what}</h5><p>${esc(tr(s.d))}</p></div>
-          <div class="gx-detail-block"><h5>${u.how}</h5><p>${esc(tr(s.h))}</p></div>
-          ${tools}
-        </div>
-      </li>`;
+  function rollOutHTML(r, sk) {
+    const u = U();
+    const total = r.nat + sk.l;
+    const cls = r.nat === 20 ? " is-crit" : r.nat === 1 ? " is-fumble" : "";
+    const tag = r.nat === 20 ? `<em class="sx2-roll-tag">${esc(u.crit)}</em>` : r.nat === 1 ? `<em class="sx2-roll-tag">${esc(u.fumble)}</em>` : "";
+    return `<span class="sx2-roll-eq${cls}">d20 <b>${r.nat}</b> + ${sk.l} = <strong>${total}</strong></span>${tag}`;
   }
 
-  function panelHTML(u) {
-    const b = BRANCHES[active];
-    const a = avg(b);
-    const best = u.levels[Math.round(a)];
-    const allOpen = b.skills.every((_, i) => openSkills.has(`${b.id}:${i}`));
+  function rollHTML(ci, si) {
+    const u = U();
+    const r = state.roll && state.roll.c === ci && state.roll.s === si ? state.roll : null;
+    return `<div class="sx2-roll">
+          <button type="button" class="sx2-roll-btn" data-sx-roll title="${esc(u.rollTip)}">${D20}<span>${esc(u.roll)}</span></button>
+          <p class="sx2-roll-out">${r ? rollOutHTML(r, AREAS[ci].skills[si]) : ""}</p>
+        </div>`;
+  }
+
+  /* Tirada opcional dentro de la ficha: no abre nada ni mueve la página. */
+  function doRoll() {
+    const ci = state.c;
+    const si = state.s[ci];
+    const sk = AREAS[ci].skills[si];
+    const nat = 1 + Math.floor(Math.random() * 20);
+    const panel = target.querySelector(".sx2-panel");
+    if (!panel) return;
+    const outs = panel.querySelectorAll(".sx2-roll-out");
+    const quiet = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.pmmSound?.play?.("select");
+    panel.querySelectorAll(".sx2-d20").forEach((icon) => {
+      icon.classList.remove("is-rolling");
+      void icon.getBoundingClientRect();
+      icon.classList.add("is-rolling");
+    });
+    clearInterval(rollTimer);
+    const settle = () => {
+      state.roll = { c: ci, s: si, nat };
+      outs.forEach((out) => { out.innerHTML = rollOutHTML(state.roll, sk); });
+    };
+    if (quiet) return settle();
+    let n = 0;
+    rollTimer = setInterval(() => {
+      n += 1;
+      const face = 1 + Math.floor(Math.random() * 20);
+      outs.forEach((out) => { out.innerHTML = `<span class="sx2-roll-eq">d20 <b>${face}</b></span>`; });
+      if (n >= 7) { clearInterval(rollTimer); settle(); }
+    }, 60);
+  }
+
+  function detailHTML(ci, si) {
+    const u = U();
+    const area = AREAS[ci];
+    const sk = area.skills[si];
+    const tools = sk.t.length
+      ? `<ul class="sx2-chips">${sk.t.map((n) => `<li class="sx2-chip">${toolImg(area, n)}<span>${esc(n)}</span></li>`).join("")}</ul>`
+      : `<p class="sx2-empty">${esc(u.noTools)}</p>`;
     return `
-      <aside class="gx-side">
-        <p class="gx-kind">${b.main ? u.main : u.support}</p>
-        <h3>${esc(tr(b.name))}</h3>
-        <p class="gx-text">${esc(tr(b.text))}</p>
-        <div class="gx-avg">
-          <span class="gx-avg-label">${u.avg}</span>
-          <span class="gx-avg-bar" role="img" aria-label="${a.toFixed(1)}/5"><i style="width:${(a / 5) * 100}%"></i></span>
-          <span class="gx-avg-val">${best} · ${a.toFixed(1)}/5</span>
+      <article class="sx2-detail" style="--c:${area.color}">
+        <header class="sx2-detail-head">
+          <span class="sx2-ring" style="--p:${(sk.l / 5) * 100}" aria-hidden="true"><b>${sk.l}</b><small>/5</small></span>
+          <div>
+            <p class="sx2-kind">${esc(tx(area.name))}</p>
+            <h4>${esc(tx(sk.n))}</h4>
+            <p class="sx2-level-word">${esc(u.levels[sk.l])} ${pips(sk.l)} <span class="sx2-mod">${esc(u.mod)} +${sk.l}</span></p>
+          </div>
+        </header>
+        ${rollHTML(ci, si)}
+        <section class="sx2-block"><h5>${esc(u.what)}</h5><p>${esc(tx(sk.d))}</p></section>
+        <section class="sx2-block"><h5>${esc(u.how)}</h5><p>${esc(tx(sk.h))}</p></section>
+        <section class="sx2-block"><h5>${esc(u.toolsUsed)}</h5>${tools}</section>
+      </article>`;
+  }
+
+  function panelHTML() {
+    const u = U();
+    const ci = state.c;
+    const area = AREAS[ci];
+    const si = state.s[ci];
+
+    const items = area.skills
+      .map((sk, i) => {
+        const sel = i === si;
+        const dim = state.tool && !sk.t.includes(state.tool);
+        const hit = state.tool && !dim;
+        return `
+          <li class="sx2-skill${sel ? " is-sel" : ""}${dim ? " is-dim" : ""}${hit ? " is-hit" : ""}">
+            <button type="button" class="sx2-skill-btn" data-sx-skill="${i}" aria-pressed="${sel}">
+              <span class="sx2-lv" aria-hidden="true">+${sk.l}</span>
+              <span class="sx2-skill-txt"><b>${esc(tx(sk.n))}</b><small>${esc(u.levels[sk.l])}</small></span>
+              ${pips(sk.l)}
+            </button>
+            ${sel ? `<div class="sx2-inline">${detailHTML(ci, i)}</div>` : ""}
+          </li>`;
+      })
+      .join("");
+
+    const toolButtons = area.tools
+      .map(([name]) => {
+        const n = area.skills.filter((s) => s.t.includes(name)).length;
+        const on = state.tool === name;
+        return `<li><button type="button" class="sx2-tool${on ? " is-on" : ""}" data-sx-tool="${esc(name)}" aria-pressed="${on}" title="${esc(u.uses(n))}">
+          ${toolImg(area, name)}<span>${esc(name)}</span><em>${n}</em></button></li>`;
+      })
+      .join("");
+
+    const filter = state.tool
+      ? `<div class="sx2-filter" role="status"><span>${esc(u.showing)} <b>${esc(state.tool)}</b></span>
+           <button type="button" data-sx-clear>${esc(u.clear)} ✕</button></div>`
+      : "";
+
+    return `
+      <header class="sx2-panel-head">
+        <span class="sx2-panel-ico" aria-hidden="true">${area.icon}</span>
+        <div>
+          <h3>${esc(tx(area.name))}</h3>
+          <p>${esc(tx(area.text))}</p>
         </div>
-        <h4 class="gx-block-title">${u.toolsTitle}</h4>
-        <ul class="gx-tools">
-          ${b.tools.map(([name, img]) => `<li class="gx-tool"><img src="${esc(img)}" alt="" loading="lazy" data-gx-name="${esc(name)}"><span>${esc(name)}</span></li>`).join("")}
-        </ul>
-      </aside>
-      <div class="gx-main">
-        <div class="gx-main-head">
-          <h4 class="gx-block-title">${u.skillsTitle} <span>(${b.skills.length})</span></h4>
-          <button type="button" class="gx-toggle-all" data-all="${allOpen ? "close" : "open"}">${allOpen ? u.collapse : u.expand}</button>
+      </header>
+      <div class="sx2-grid">
+        <div class="sx2-list">
+          <p class="sx2-list-title">${esc(u.pick)} <span>(${area.skills.length})</span></p>
+          <ul class="sx2-skills">${items}</ul>
+          <p class="sx2-levels-hint">${esc(u.levelsHint)}</p>
         </div>
-        <ul class="gx-skills">${b.skills.map((s, i) => skillHTML(b, s, i, u)).join("")}</ul>
+        <aside class="sx2-aside" aria-live="polite">${detailHTML(ci, si)}</aside>
+      </div>
+      <div class="sx2-tools">
+        <p class="sx2-list-title">${esc(u.tools)} <span>${esc(u.toolsHint)}</span></p>
+        ${filter}
+        <ul class="sx2-tool-row">${toolButtons}</ul>
       </div>`;
   }
 
-  /* ---------- Pintado y eventos ---------- */
-  function paintPanel(root) {
-    const u = UI[lang() ? "en" : "es"];
-    const b = BRANCHES[active];
-    root.querySelectorAll(".gx-tab").forEach((tab, idx) => {
-      const on = idx === active;
+  /* ---------- Pintado ---------- */
+  function paintPanel(animate) {
+    clearInterval(rollTimer);
+    const panel = target && target.querySelector(".sx2-panel");
+    if (!panel) return;
+    const area = AREAS[state.c];
+    panel.style.setProperty("--c", area.color);
+    panel.setAttribute("aria-labelledby", `sx2-tab-${state.c}`);
+    panel.innerHTML = panelHTML();
+    fixImages(panel);
+    if (animate) {
+      panel.classList.remove("is-in");
+      void panel.offsetWidth;
+      panel.classList.add("is-in");
+    }
+  }
+
+  function go(c, opts = {}) {
+    const count = AREAS.length;
+    const next = ((c % count) + count) % count;
+    const changed = next !== state.c;
+    state.c = next;
+    if (changed) state.tool = null;
+    if (opts.skill != null) {
+      const max = AREAS[next].skills.length - 1;
+      state.s[next] = Math.max(0, Math.min(max, opts.skill));
+    }
+
+    target.querySelectorAll("[data-sx-tab]").forEach((tab, i) => {
+      const on = i === next;
       tab.setAttribute("aria-selected", String(on));
       tab.tabIndex = on ? 0 : -1;
     });
-    const panel = root.querySelector(".gx-panel");
-    panel.setAttribute("aria-labelledby", `gx-tab-${active}`);
-    panel.style.setProperty("--c", b.color);
-    panel.innerHTML = panelHTML(u);
-    fixImages(panel);
+    paintPanel(changed);
+
+    const panel = target.querySelector(".sx2-panel");
+    if (opts.focus === "tab") target.querySelector(`#sx2-tab-${next}`)?.focus({ preventScroll: true });
+    if (opts.focus === "skill") panel?.querySelector(`[data-sx-skill="${state.s[next]}"]`)?.focus({ preventScroll: true });
+    if (opts.focus === "tool" && opts.toolName) {
+      panel?.querySelector(`[data-sx-tool="${CSS.escape(opts.toolName)}"]`)?.focus({ preventScroll: true });
+    }
+
+    /* En pantallas pequeñas, al elegir un área se lleva la vista hasta su panel. */
+    if (opts.user && changed && panel && panel.getBoundingClientRect().top > window.innerHeight * 0.65) {
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
-  function selectBranch(root, idx, focus) {
-    active = (idx + BRANCHES.length) % BRANCHES.length;
-    paintPanel(root);
-    const tab = root.querySelector(`#gx-tab-${active}`);
-    if (focus) tab?.focus();
-    // En móvil, mantiene visible la pestaña elegida dentro de la tira desplazable.
-    tab?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
-  }
+  /* ---------- Eventos (una sola vez, delegados) ---------- */
+  function bind() {
+    if (target.dataset.sx2Bound) return;
+    target.dataset.sx2Bound = "1";
 
-  function bind(target) {
-    if (target.dataset.gxBound) return;
-    target.dataset.gxBound = "1";
+    target.addEventListener("click", (event) => {
+      if (event.target.closest("[data-sx-roll]")) return doRoll();
 
-    target.addEventListener("click", (e) => {
-      const root = target.querySelector(".gx");
-      if (!root) return;
+      const tab = event.target.closest("[data-sx-tab]");
+      if (tab) return go(Number(tab.dataset.sxTab), { user: true });
 
-      const tab = e.target.closest(".gx-tab");
+      const skill = event.target.closest("[data-sx-skill]");
+      if (skill) return go(state.c, { skill: Number(skill.dataset.sxSkill), focus: "skill" });
+
+      const tool = event.target.closest("[data-sx-tool]");
+      if (tool) {
+        const name = tool.dataset.sxTool;
+        state.tool = state.tool === name ? null : name;
+        if (state.tool) {
+          const area = AREAS[state.c];
+          const current = area.skills[state.s[state.c]];
+          if (!current.t.includes(name)) {
+            const first = area.skills.findIndex((s) => s.t.includes(name));
+            if (first >= 0) state.s[state.c] = first;
+          }
+        }
+        return go(state.c, { focus: "tool", toolName: name });
+      }
+
+      if (event.target.closest("[data-sx-clear]")) {
+        state.tool = null;
+        go(state.c);
+      }
+    });
+
+    target.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const tab = event.target.closest("[data-sx-tab]");
       if (tab) {
-        selectBranch(root, Number(tab.id.replace("gx-tab-", "")), false);
+        const i = Number(tab.dataset.sxTab);
+        let n = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") n = i + 1;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") n = i - 1;
+        else if (event.key === "Home") n = 0;
+        else if (event.key === "End") n = AREAS.length - 1;
+        if (n === null) return;
+        event.preventDefault();
+        go(n, { focus: "tab" });
         return;
       }
 
-      const btn = e.target.closest(".gx-skill-btn");
-      if (btn) {
-        const key = btn.dataset.key;
-        const open = btn.getAttribute("aria-expanded") !== "true";
-        if (open) openSkills.add(key); else openSkills.delete(key);
-        btn.setAttribute("aria-expanded", String(open));
-        const item = btn.closest(".gx-skill");
-        item.classList.toggle("is-open", open);
-        item.querySelector(".gx-skill-detail").hidden = !open;
-        // Actualiza el texto del botón "expandir/contraer todo"
-        const b = BRANCHES[active];
-        const u = UI[lang() ? "en" : "es"];
-        const all = b.skills.every((_, i) => openSkills.has(`${b.id}:${i}`));
-        const tog = root.querySelector(".gx-toggle-all");
-        if (tog) { tog.dataset.all = all ? "close" : "open"; tog.textContent = all ? u.collapse : u.expand; }
-        return;
+      const skill = event.target.closest("[data-sx-skill]");
+      if (skill) {
+        const i = Number(skill.dataset.sxSkill);
+        const max = AREAS[state.c].skills.length - 1;
+        let n = null;
+        if (event.key === "ArrowDown") n = Math.min(max, i + 1);
+        else if (event.key === "ArrowUp") n = Math.max(0, i - 1);
+        else if (event.key === "Home") n = 0;
+        else if (event.key === "End") n = max;
+        if (n === null) return;
+        event.preventDefault();
+        go(state.c, { skill: n, focus: "skill" });
       }
-
-      const toggle = e.target.closest(".gx-toggle-all");
-      if (toggle) {
-        const b = BRANCHES[active];
-        const open = toggle.dataset.all === "open";
-        b.skills.forEach((_, i) => (open ? openSkills.add(`${b.id}:${i}`) : openSkills.delete(`${b.id}:${i}`)));
-        paintPanel(root);
-      }
-    });
-
-    target.addEventListener("keydown", (e) => {
-      const tab = e.target.closest(".gx-tab");
-      if (!tab) return;
-      const cur = Number(tab.id.replace("gx-tab-", ""));
-      let next = null;
-      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = cur + 1;
-      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = cur - 1;
-      else if (e.key === "Home") next = 0;
-      else if (e.key === "End") next = BRANCHES.length - 1;
-      if (next === null) return;
-      e.preventDefault();
-      selectBranch(target.querySelector(".gx"), next, true);
     });
   }
 
+  /* ---------- Arranque ---------- */
   function renderSkills() {
-    const target = document.querySelector("#skills-list");
+    target = document.querySelector("#skills-list");
     if (!target) return;
-    const u = UI[lang() ? "en" : "es"];
+    const section = document.getElementById("skills");
+    section?.classList.add("sx2-on");
 
+    const u = U();
     target.innerHTML = `
-      <div class="gx">
-        <div class="gx-head">
-          <div class="gx-head-copy">
-            <h3>${u.title}</h3>
-            <p>${u.sub}</p>
-          </div>
-          <ul class="gx-stats">${statsHTML(u)}</ul>
-        </div>
-
-        <div class="gx-legend" aria-label="${u.legend}">
-          <span class="gx-legend-title">${u.legend}</span>
-          <ul>
-            ${[1, 2, 3, 4, 5].map((n) => `<li>${meter(n)}<span>${u.levels[n]}</span></li>`).join("")}
-          </ul>
-        </div>
-
-        <div class="gx-tabs" role="tablist" aria-label="${u.branches}">${tabsHTML(u)}</div>
-        <section class="gx-panel" id="gx-panel" role="tabpanel" tabindex="0"></section>
-        <p class="gx-hint">${u.hint}</p>
+      <div class="sx2">
+        ${stepsHTML(u)}
+        <div class="sx2-tabs" role="tablist" aria-label="${esc(u.tabs)}">${tabsHTML(u)}</div>
+        <section class="sx2-panel" id="sx2-panel" role="tabpanel"></section>
       </div>`;
-
-    paintPanel(target.querySelector(".gx"));
-    bind(target);
+    fixImages(target);
+    paintPanel(true);
+    bind();
   }
 
   window.renderSkills = renderSkills;
-  // Si el DOM ya estaba listo (o script.js ya pintó la versión anterior), vuelve a pintar con este diseño.
   if (document.readyState !== "loading") renderSkills();
+  else document.addEventListener("DOMContentLoaded", renderSkills);
+})();
+
+/* ============================================================================
+   40. MODO SIN DISTRACCIONES
+   La web se ve igual que la normal, pero sin juegos ni interacciones de juego y con
+   las animaciones decorativas reducidas (las de la sección Proceso se conservan).
+   - Añade la clase "modo-calma" en <html> (los estilos están al final de overrides.css).
+   - Se recuerda entre visitas (localStorage) y se aplica antes de pintar (script del <head>).
+   - Los bucles pesados (física, sprite) se detienen mediante la propia clase; ver los
+     parches marcados con "modo-calma" en otros bloques.
+   - Sustituye la torre de premios (juego) por una lista estática con los mismos datos.
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const KEY = "pmm-calm";
+  const html = document.documentElement;
+  const TXT = {
+    es: {
+      off: "Sin distracciones",
+      on: "Volver al modo juego",
+      titleOff: "La misma web, sin juegos ni animaciones excesivas",
+      titleOn: "Volver a la vista interactiva",
+      awardsEyebrow: "Reconocimientos",
+      awardsTitle: "Premios y <em>retos.</em>",
+      awardsIntro: "Premios, retos y hackatones en los que he participado.",
+      more: "Ver más",
+    },
+    en: {
+      off: "Distraction-free",
+      on: "Back to game mode",
+      titleOff: "The same site, without games or excessive animation",
+      titleOn: "Return to the interactive view",
+      awardsEyebrow: "Awards",
+      awardsTitle: "Awards &amp; <em>challenges.</em>",
+      awardsIntro: "Prizes, challenges and hackathons I have taken part in.",
+      more: "Read more",
+    },
+  };
+  const lang = () => (html.lang === "en" ? "en" : "es");
+  const tx = () => TXT[lang()];
+  const isOn = () => html.classList.contains("modo-calma");
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  let portraitToggled = false;
+
+  /* ---------- Botón ---------- */
+  function syncButton() {
+    const button = document.getElementById("calm-toggle");
+    if (!button) return;
+    const on = isOn();
+    const t = tx();
+    button.setAttribute("aria-pressed", String(on));
+    button.title = on ? t.titleOn : t.titleOff;
+    const label = button.querySelector(".calm-toggle-text");
+    if (label) label.textContent = on ? t.on : t.off;
+  }
+
+  /* ---------- Premios: lista estática en lugar de la torre ---------- */
+  function renderAwards() {
+    const section = document.getElementById("awards");
+    if (!section || typeof awards === "undefined") return;
+    let box = document.getElementById("calm-awards");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "calm-awards";
+      box.className = "calm-awards";
+      const heading = section.querySelector(".section-heading");
+      (heading || section).insertAdjacentElement(heading ? "afterend" : "beforeend", box);
+    }
+    const en = lang() === "en";
+    const t = tx();
+    const tr2 = (text) => (en && typeof translations !== "undefined" ? translations[text] || text : text);
+    const desc = (a) =>
+      en && typeof awardDescriptions !== "undefined" ? awardDescriptions[a.title] || a.description : a.description;
+    box.innerHTML =
+      '<div class="section-heading"><div><p class="eyebrow">' + esc(t.awardsEyebrow) + "</p><h2>" + t.awardsTitle +
+      '</h2></div><p class="section-intro">' + esc(t.awardsIntro) + "</p></div>" +
+      '<ul class="calm-awards-list">' +
+      awards
+        .map(
+          (a) =>
+            '<li class="calm-award">' +
+            (a.image
+              ? '<div class="calm-award-media"><img class="calm-award-img" src="' + esc(a.image) + '" alt="" loading="lazy" decoding="async" onerror="this.parentNode.remove()" /></div>'
+              : "") +
+            '<div class="calm-award-body">' +
+            '<p class="calm-award-cat">' + esc(tr2(a.category || "")) + "</p>" +
+            '<h3 class="calm-award-title">' + esc(a.title) + "</h3>" +
+            '<p class="calm-award-desc">' + esc(desc(a) || "") + "</p>" +
+            (a.url
+              ? '<a class="calm-award-link" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer">' + esc(t.more) + " ↗</a>"
+              : "") +
+            "</div></li>"
+        )
+        .join("") +
+      "</ul>";
+  }
+
+  /* ---------- Retrato: en modo calma se prefiere la foto real si existe ---------- */
+  function syncPortrait() {
+    const figure = document.getElementById("cs-portrait");
+    const toggle = figure && figure.querySelector(".cs-photo-toggle");
+    if (!figure || !toggle) return;
+    if (isOn()) {
+      if (!toggle.hidden && !figure.classList.contains("is-photo")) {
+        toggle.click();
+        portraitToggled = true;
+      }
+    } else if (portraitToggled) {
+      if (figure.classList.contains("is-photo")) toggle.click();
+      portraitToggled = false;
+    }
+  }
+
+  /* ---------- Activar / desactivar ---------- */
+  function currentSection() {
+    const y = window.innerHeight * 0.3;
+    return Array.from(document.querySelectorAll("main > section")).find((s) => {
+      const r = s.getBoundingClientRect();
+      return r.top <= y && r.bottom > y;
+    });
+  }
+
+  function set(on, options) {
+    const opts = options || {};
+    on = !!on;
+    if (on === isOn() && !opts.force) return;
+    const keep = opts.keepScroll === false ? null : currentSection();
+    html.classList.toggle("modo-calma", on);
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {}
+    syncButton();
+    renderAwards();
+    syncPortrait();
+    if (typeof updateFavicon === "function") updateFavicon(); // favicon quieto en modo calma
+    if (typeof syncFocusMascots === "function") syncFocusMascots(); // mascotas quietas en modo calma
+    if (!on) document.dispatchEvent(new Event("visibilitychange")); // reanuda el sprite
+    html.setAttribute("lang", html.getAttribute("lang") || "es"); // vuelve a pintar los textos que dependen del modo
+    window.dispatchEvent(new Event("resize")); // recoloca el layout de las tarjetas
+    if (keep) keep.scrollIntoView({ behavior: "instant", block: "start" });
+    document.dispatchEvent(new CustomEvent("pmm:calm", { detail: { on } }));
+  }
+
+  function init() {
+    let saved = false;
+    try { saved = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    if (saved) html.classList.add("modo-calma");
+    renderAwards();
+    syncButton();
+    const button = document.getElementById("calm-toggle");
+    if (button) button.addEventListener("click", () => set(!isOn()));
+
+    // Idioma: reetiqueta el botón y vuelve a pintar la lista de premios.
+    new MutationObserver(() => { syncButton(); renderAwards(); })
+      .observe(html, { attributes: true, attributeFilter: ["lang"] });
+
+    // La foto real se detecta de forma asíncrona: si aparece con el modo activo, se muestra.
+    const toggle = document.querySelector("#cs-portrait .cs-photo-toggle");
+    if (toggle) {
+      new MutationObserver(syncPortrait).observe(toggle, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    syncPortrait();
+    if (saved) {
+      html.setAttribute("lang", html.getAttribute("lang") || "es");
+      if (typeof syncFocusMascots === "function") syncFocusMascots();
+    }
+  }
+
+  window.pmmCalm = { set: (on) => set(on), get: isOn };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+
+/* ============================================================================
+   41. SONIDOS TEMÁTICOS POR SECCIÓN
+   Cada sección imita el audio del juego en el que se inspira:
+   portada (arcade de físicas), proyectos (cartucho y consola), sobre mí (lucha),
+   proceso (cámara de pruebas), habilidades (menú de aventura), investigación
+   (ventanilla de inspección), reconocimientos (bloques que caen), experiencia
+   (mundo de plataformas), contacto (hoguera) y las transiciones de navegación.
+   Se apoya en pmmSound.play(); no toca la lógica de ninguna sección: solo observa el DOM.
+   ============================================================================ */
+(() => {
+  "use strict";
+  const play = (kind) => window.pmmSound?.play(kind);
+  const q = (selector) => document.querySelector(selector);
+  const hasClass = (value, name) => String(value || "").split(/\s+/).includes(name);
+  const watch = (target, options, callback) => {
+    if (target) new MutationObserver(callback).observe(target, options);
+  };
+  const attrs = { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true };
+
+  /* PORTADA · físicas: rebotes, estrella, multiplicador y récord */
+  watch(q("#floating-physics-container"), { childList: true }, (records) =>
+    records.forEach((record) => record.addedNodes.forEach((node) => {
+      if (!(node instanceof Element)) return;
+      if (node.classList.contains("physics-popup-text")) {
+        const text = node.textContent;
+        if (/EXPLOSI|BURST/i.test(text)) play("starBurst");
+        else if (/STAR|ESTRELLA/i.test(text)) play("starHit");
+        else play("bounce");
+      } else if (node.classList.contains("physics-center-banner")) {
+        play("record");
+      }
+    })),
+  );
+
+  /* PROYECTOS · el cartucho entra y sale de la consola */
+  const shelf = q("#projects-list");
+  if (shelf) {
+    const unitOf = (event) => event.target.closest?.(".crt-unit");
+    shelf.addEventListener("pointerover", (event) => {
+      const unit = unitOf(event);
+      if (event.pointerType === "mouse" && unit && !unit.contains(event.relatedTarget)) play("cartInsert");
+    });
+    shelf.addEventListener("pointerout", (event) => {
+      const unit = unitOf(event);
+      if (event.pointerType === "mouse" && unit && !unit.contains(event.relatedTarget)) play("cartEject");
+    });
+    shelf.addEventListener("focusin", (event) => {
+      if (unitOf(event) && event.target.matches(":focus-visible")) play("cartInsert");
+    });
+    watch(shelf, attrs, (records) => records.forEach((record) => {
+      if (!record.target.classList?.contains("crt-unit")) return;
+      const was = hasClass(record.oldValue, "is-scroll-active");
+      const now = record.target.classList.contains("is-scroll-active");
+      if (now && !was) play("cartInsert");
+      else if (!now && was) play("cartEject");
+    }));
+  }
+
+  /* SOBRE MÍ · lucha: golpes, combo, K.O., versus y "FIGHT!" */
+  const portrait = q("#cs-portrait");
+  if (portrait) {
+    watch(portrait, { childList: true, ...attrs }, (records) => records.forEach((record) => {
+      if (record.type === "childList") {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof Element)) return;
+          if (node.classList.contains("sf-hit")) play(/K\.O/i.test(node.textContent) ? "punchHeavy" : "punch");
+          else if (node.classList.contains("sf-ko")) play("ko");
+        });
+        return;
+      }
+      const target = record.target;
+      const gained = (name) => target.classList.contains(name) && !hasClass(record.oldValue, name);
+      if (target.classList.contains("sf-combo") && gained("is-on")) play("combo");
+      else if (target.classList.contains("vs-flash") && gained("is-on")) play("versus");
+      else if (target.classList.contains("sf-hud") && gained("is-refilling")) play("refill");
+    }));
+  }
+  watch(q("#about .vs-hero"), { attributes: true, attributeFilter: ["class"], attributeOldValue: true }, (records) =>
+    records.forEach((record) => {
+      if (record.target.classList.contains("is-visible") && !hasClass(record.oldValue, "is-visible")) play("fight");
+    }),
+  );
+
+  /* PROCESO · cámara de pruebas: portal al editar, bloques y sello PASSED / FAILED */
+  const process = q("#process");
+  if (process) {
+    let lastEdit = 0;
+    ["pointerdown", "pointerup"].forEach((name) =>
+      process.addEventListener(name, () => { lastEdit = performance.now(); }, true),
+    );
+    watch(process, { childList: true, characterData: true, ...attrs }, (records) => records.forEach((record) => {
+      if (record.type === "attributes") {
+        if (record.target === process) {
+          const was = hasClass(record.oldValue, "is-editing");
+          if (was !== process.classList.contains("is-editing")) play("portal");
+        }
+        return;
+      }
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      if (!target) return;
+      const stamp = target.closest(".ed-stamp");
+      if (stamp) {
+        /* Las simulaciones se repiten solas: solo suenan las del playtest o tras una acción reciente. */
+        const win = stamp.closest(".ed-win");
+        const recent = performance.now() - lastEdit < 3500;
+        if (win?.dataset.ed !== "3" && !recent) return;
+        const text = target.textContent;
+        if (/PASSED/.test(text)) play("pass");
+        else if (/FAILED/.test(text)) play("fail");
+        return;
+      }
+      record.addedNodes.forEach((node) => {
+        if (node instanceof Element && node.classList.contains("ed-pop")) play("tile");
+      });
+    }));
+  }
+
+  /* INVESTIGACIÓN · fin de jornada del inspector */
+  watch(q("#documents-grid"), attrs, (records) => records.forEach((record) => {
+    const target = record.target;
+    if (!target.classList?.contains("pp-done")) return;
+    if (target.classList.contains("pp-done--win") && !hasClass(record.oldValue, "pp-done--win")) play("shiftWin");
+    else if (target.classList.contains("pp-done--warn") && !hasClass(record.oldValue, "pp-done--warn")) play("shiftWarn");
+  }));
+
+  /* RECONOCIMIENTOS · bloques: coger, encajar y línea completa */
+  const stage = q("#shelf-stage");
+  watch(stage, attrs, (records) => records.forEach((record) => {
+    const target = record.target;
+    if (target.classList.contains("tw-block")) {
+      const was = /is-dragging|is-grabbed/.test(record.oldValue || "");
+      const now = target.matches(".is-dragging, .is-grabbed");
+      if (now && !was) play("tetrisPick");
+      else if (!now && was) play("tetrisLock");
+    } else if (target === stage && target.classList.contains("is-complete") && !hasClass(record.oldValue, "is-complete")) {
+      play("lineClear");
+    }
+  }));
+
+  /* EXPERIENCIA · nivel superado y ladrillos del separador */
+  watch(q("#experience-map"), attrs, (records) => records.forEach((record) => {
+    const target = record.target;
+    if (!target.classList?.contains("ov-stage")) return;
+    if (target.classList.contains("is-cleared") && !hasClass(record.oldValue, "is-cleared") && !target.classList.contains("is-instant")) {
+      play("stageClear");
+    }
+  }));
+  watch(q('.uw-bar[data-world="experience"] .uw-art'), attrs, (records) => records.forEach((record) => {
+    const target = record.target;
+    if (!target.classList?.contains("uw-brick")) return;
+    if (target.classList.contains("is-broken") && !hasClass(record.oldValue, "is-broken")) play("brickBreak");
+    else if (target.classList.contains("is-back") && !hasClass(record.oldValue, "is-back")) play("brickBack");
+  }));
+
+  /* CONTACTO · hoguera: brasas al escribir, avivarse al enviar y encenderse al guardar */
+  const contact = q("#contact");
+  watch(contact, { attributes: true, attributeFilter: ["data-state"], attributeOldValue: true }, (records) =>
+    records.forEach((record) => {
+      const next = contact.dataset.state;
+      if (next === record.oldValue) return;
+      if (next === "active") play("ember");
+      else if (next === "sending") play("emberSurge");
+      else if (next === "saved") play("bonfire");
+    }),
+  );
+
+  /* TRANSICIONES DE NAVEGACIÓN (persianas, iris, mosaico) */
+  const watchTransition = (el) => {
+    const start = () => play({ bars: "wipeBars", iris: "wipeIris", pixels: "wipePixels" }[el.dataset.fx] || "wipeBars");
+    if (el.classList.contains("is-in")) start(); /* la primera vez ya está en marcha al crearse */
+    watch(el, { attributes: true, attributeFilter: ["class"], attributeOldValue: true }, (records) =>
+      records.forEach((record) => {
+        if (el.classList.contains("is-in") && !hasClass(record.oldValue, "is-in")) start();
+        else if (el.classList.contains("is-out") && !hasClass(record.oldValue, "is-out")) play("wipeReveal");
+      }),
+    );
+  };
+
+  /* LOGROS: monedas que saltan y avisos de trofeo (el elemento se crea al vuelo) */
+  watch(document.body, { childList: true }, (records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+    if (!(node instanceof Element)) return;
+    if (node.classList.contains("pmm-coin-pop")) play("mcoin");
+    else if (node.classList.contains("pmm-toast") && /🏆\s*(Trofeo|Trophy):/.test(node.textContent)) play("trophy");
+    else if (node.classList.contains("rpg-trans")) watchTransition(node);
+  })));
 })();

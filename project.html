@@ -12,11 +12,15 @@
     />
     <title>Pablo · Proyecto</title>
 
+    <script>try{if(localStorage.getItem("pmm-calm")==="1")document.documentElement.classList.add("modo-calma")}catch(e){}</script>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Press+Start+2P&family=VT323&family=Cinzel:wght@400;600&display=swap" />
-    <link rel="stylesheet" href="styles.css?v=124" />
+    <link rel="stylesheet" href="Styles/base.css" />
+    <link rel="stylesheet" href="Styles/sections.css" />
+    <link rel="stylesheet" href="Styles/overrides.css" />
+    <link rel="stylesheet" href="Styles/media-fallback.css" />
     
   </head>
   <body data-page="project">
@@ -55,6 +59,11 @@
             <li><button type="button" data-language="en" aria-pressed="false"><span class="lang-flag lang-flag--en" aria-hidden="true"></span><span>English</span></button></li>
           </ul>
         </div>
+        <button type="button" class="calm-toggle" id="calm-toggle" aria-pressed="false" title="Quita juegos y animaciones y muestra una versión sobria de la web">
+          <svg class="calm-toggle-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="calm-toggle-text">Sin distracciones</span>
+        </button>
+
         <nav
           class="main-nav"
           id="primary-navigation"
@@ -85,6 +94,9 @@
     </div>
 
     <!-- Lógica compartida: traducción y contenido de proyecto. -->
-    <script src="script.js?v=122"></script>
+    <!-- Lógica del sitio: datos → idiomas → main. Mantener este orden. -->
+    <script src="Scripts/datos.js"></script>
+    <script src="Scripts/idiomas.js?v=128"></script>
+    <script src="Scripts/main.js"></script>
   </body>
 </html>

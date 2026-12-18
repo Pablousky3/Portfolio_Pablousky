@@ -15,11 +15,15 @@
     <meta property="og:description" content="Portfolio de diseño de videojuegos: narrativa, sistemas y prototipos jugables." />
     <meta name="theme-color" content="#111820" />
 
+    <script>try{if(localStorage.getItem("pmm-calm")==="1")document.documentElement.classList.add("modo-calma")}catch(e){}</script>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Press+Start+2P&family=VT323&family=Cinzel:wght@400;600&display=swap" />
-    <link rel="stylesheet" href="styles.css?v=124" />
+    <link rel="stylesheet" href="Styles/base.css" />
+    <link rel="stylesheet" href="Styles/sections.css" />
+    <link rel="stylesheet" href="Styles/overrides.css" />
+    <link rel="stylesheet" href="Styles/media-fallback.css" />
     <!-- Capa de unidad: SIEMPRE la última hoja de estilos. -->
     <noscript>
       <style>
@@ -71,6 +75,11 @@
           </ul>
         </div>
 
+        <button type="button" class="calm-toggle" id="calm-toggle" aria-pressed="false" title="Quita juegos y animaciones y muestra una versión sobria de la web">
+          <svg class="calm-toggle-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="calm-toggle-text">Sin distracciones</span>
+        </button>
+
         <nav
           class="main-nav"
           id="primary-navigation"
@@ -78,11 +87,11 @@
         >
           <a href="#projects">Proyectos</a>
           <a href="#about">Sobre mí</a>
-          <a href="#process" class="fx-nav-process" data-es="Proceso" data-en="Process">Proceso</a>
+          <a href="#experience">Experiencia</a>
           <a href="#skills">Habilidades</a>
+          <a href="#process" class="fx-nav-process" data-es="Proceso" data-en="Process">Proceso</a>
           <a href="#documents">Investigación</a>
           <a href="#awards">Reconocimientos</a>
-          <a href="#experience">Experiencia</a>
           <a class="nav-cta" href="#contact">Contacto ↗</a>
         </nav>
       </header>
@@ -202,7 +211,7 @@
             <div class="cs-stage">
               <div class="cs-portrait-col cs-reveal">
                 <figure class="cs-portrait" id="cs-portrait">
-                  <!-- Personaje animado en pixel art (idle, golpes y derrota). Ver "RETRATO ANIMADO" al final de script.js -->
+                  <!-- Personaje animado en pixel art (idle, golpes y derrota). Ver js/main.js (RETRATO ANIMADO) -->
                   <canvas class="cs-sprite" role="img" aria-label="Retrato animado en pixel art de Pablo. Haz clic para golpearlo." width="288" height="512"></canvas>
                   <span class="cs-portrait-fallback" aria-hidden="true">
                     <svg viewBox="0 0 120 140" focusable="false">
@@ -212,8 +221,8 @@
                     <b>PMM</b>
                     <small>Portrait / offline</small>
                   </span>
-                  <!-- Foto real (segunda "skin" del retrato). Se muestra con el botón de abajo. Ver "RETRATO · FOTO REAL" al final de script.js -->
-                  <img class="cs-photo" alt="Foto de Pablo" hidden decoding="async" draggable="false" />
+                  <!-- Foto real (segunda "skin" del retrato). Se muestra con el botón de abajo. Ver js/main.js (RETRATO · FOTO REAL) -->
+                  <img class="cs-photo" alt="Fotografía personal" hidden decoding="async" draggable="false" />
                   <span class="cs-portrait-tint" aria-hidden="true"></span>
                   <span class="cs-portrait-scanlines" aria-hidden="true"></span>
                   <span class="cs-portrait-scan" aria-hidden="true"></span>
@@ -229,11 +238,17 @@
                     <b class="sf-hud-timer">99</b>
                   </span>
                   <span class="cs-portrait-tag cs-portrait-tag--top" aria-hidden="true"><i></i>P1 · Live</span>
-                  <!-- Selector de personaje: alterna pixel art / foto real. Oculto hasta encontrar la foto. -->
-                  <button type="button" class="cs-photo-toggle" aria-pressed="false" hidden>
-                    <span class="cs-photo-toggle-ico" aria-hidden="true"></span>
-                    <span class="cs-photo-toggle-text">Foto real</span>
-                  </button>
+                  <!-- Selector de personaje: foto real o juego de golpes. Los muestra JS cuando encuentra la foto. -->
+                  <div class="cs-photo-controls" aria-label="Cambiar vista del retrato">
+                    <button type="button" class="cs-photo-toggle cs-photo-toggle--photo" data-photo-mode="photo" hidden>
+                      <span class="cs-photo-toggle-ico" aria-hidden="true"></span>
+                      <span class="cs-photo-toggle-text">Ver foto real</span>
+                    </button>
+                    <button type="button" class="cs-photo-toggle cs-photo-toggle--game" data-photo-mode="game" hidden>
+                      <span class="cs-photo-toggle-ico cs-photo-toggle-ico--game" aria-hidden="true"></span>
+                      <span class="cs-photo-toggle-text">Volver al juego</span>
+                    </button>
+                  </div>
 
                   <!-- Pantalla VERSUS: aparece al cambiar de enfoque -->
                   <span class="vs-flash" aria-hidden="true">
@@ -268,6 +283,38 @@
               </div>
             </div>
           </div>
+        </section>
+
+        <!-- EXPERIENCIA: mapa tipo Overworld renderizado por JavaScript. -->
+        <section class="section experience-section" id="experience">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Experiencia</p>
+              <h2>Aprender<br /><em>haciendo.</em></h2>
+            </div>
+            <p class="section-intro">
+              No es una lista de puestos perfectos: son los lugares y
+              aprendizajes que han ido dando forma a mi manera de diseñar.
+            </p>
+          </div>
+
+          <div class="ov-wrap" id="experience-map"></div>
+        </section>
+        <!-- HABILIDADES: el contenido de tarjetas se genera desde js/main.js. -->
+        <section class="section skills-section" id="skills" aria-labelledby="skills-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Habilidades</p>
+              <h2 id="skills-title">Lo que sé<br /><em>hacer.</em></h2>
+            </div>
+            <p class="section-intro">
+              No separo estas áreas en compartimentos estancos. Diseño es mi
+              punto de partida; el resto me ayuda a probar y comunicar mejor las
+              ideas.
+            </p>
+          </div>
+
+          <div class="skills-list" id="skills-list"></div>
         </section>
 
         <!-- PROCESO: ventanas con animaciones simples de cada parte del proceso. -->
@@ -384,23 +431,6 @@
           </div>
         </section>
 
-        <!-- HABILIDADES: el contenido de tarjetas se genera desde script.js. -->
-        <section class="section skills-section" id="skills" aria-labelledby="skills-title">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">Habilidades</p>
-              <h2 id="skills-title">Lo que sé<br /><em>hacer.</em></h2>
-            </div>
-            <p class="section-intro">
-              No separo estas áreas en compartimentos estancos. Diseño es mi
-              punto de partida; el resto me ayuda a probar y comunicar mejor las
-              ideas.
-            </p>
-          </div>
-
-          <div class="skills-list" id="skills-list"></div>
-        </section>
-
         <!-- INVESTIGACIÓN: documentos, filtros y contador del archivo. -->
         <section
           class="section documents-section archive-section"
@@ -451,7 +481,7 @@
           <div class="dx-archive" id="documents-grid"></div>
         </section>
 
-        <!-- RECONOCIMIENTOS: torre de premios estilo Tetris (los bloques los genera el bloque 31 de script.js). -->
+        <!-- RECONOCIMIENTOS: torre de premios estilo Tetris (los bloques los genera el bloque 31 de js/main.js). -->
         <section class="section shelf-section tower-section" id="awards" aria-labelledby="shelf-title">
           <div class="section-heading">
             <div>
@@ -488,21 +518,6 @@
           </p>
         </section>
 
-        <!-- EXPERIENCIA: mapa tipo Overworld renderizado por JavaScript. -->
-        <section class="section experience-section" id="experience">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">Experiencia</p>
-              <h2>Aprender<br /><em>haciendo.</em></h2>
-            </div>
-            <p class="section-intro">
-              No es una lista de puestos perfectos: son los lugares y
-              aprendizajes que han ido dando forma a mi manera de diseñar.
-            </p>
-          </div>
-
-          <div class="ov-wrap" id="experience-map"></div>
-        </section>
         <!-- CONTACTO · HOGUERA (estilo Souls) -->
 <section class='savepoint' id='contact' aria-labelledby='sp-title' data-state='idle'>
   <div class='ds-backdrop' aria-hidden='true'>
@@ -765,6 +780,9 @@
     </div>
 
       <!-- Comportamiento común: renderizado, idioma y controles. -->
-    <script src="script.js?v=122"></script>
+    <!-- Lógica del sitio: datos → idiomas → main. Mantener este orden. -->
+    <script src="Scripts/datos.js"></script>
+    <script src="Scripts/idiomas.js?v=128"></script>
+    <script src="Scripts/main.js?v=128"></script>
   </body>
 </html>
