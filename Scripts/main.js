@@ -177,6 +177,9 @@ const pmmSound = (() => {
   let context = null;
   let master = null;
   let enabled = true;
+  let volume = 0.5; // 0–1 · 0,5 equivale al nivel original; 1 = el doble
+  const baseGain = () => (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0.018 : 0.035);
+  const gainScale = () => volume * 2;
   const lastPlayed = new Map();
   const prefersQuiet = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const themedSectionSelectors = {
@@ -199,6 +202,10 @@ const pmmSound = (() => {
   });
 
   try { enabled = localStorage.getItem("pmm-sound") !== "0"; } catch { /* modo privado */ }
+  try {
+    const savedVolume = parseFloat(localStorage.getItem("pmm-volume"));
+    if (Number.isFinite(savedVolume)) volume = Math.min(1, Math.max(0, savedVolume));
+  } catch { /* modo privado */ }
 
   const ensure = () => {
     if (!enabled) return null;
@@ -207,7 +214,7 @@ const pmmSound = (() => {
     if (!context) {
       context = new AudioCtor();
       master = context.createGain();
-      master.gain.value = prefersQuiet() ? 0.018 : 0.035;
+      master.gain.value = baseGain() * gainScale();
       master.connect(context.destination);
     }
     if (context.state === "suspended") context.resume();
@@ -395,6 +402,13 @@ const pmmSound = (() => {
       try { localStorage.setItem("pmm-sound", enabled ? "1" : "0"); } catch { /* opcional */ }
     },
     get enabled() { return enabled; },
+    setVolume(value) {
+      volume = Math.min(1, Math.max(0, Number(value) || 0));
+      try { localStorage.setItem("pmm-volume", String(volume)); } catch { /* opcional */ }
+      if (master && context) master.gain.setTargetAtTime(baseGain() * gainScale(), context.currentTime, 0.01);
+    },
+    get volume() { return volume; },
+    get gainScale() { return gainScale(); },
   };
 })();
 window.pmmSound = pmmSound;
@@ -419,7 +433,7 @@ document.addEventListener("click", (event) => {
   if (target.matches("#calm-toggle, #physics-freeze-btn, #arcade-toggle-btn")) return pmmSound.play("game");
   if (target.matches("#sp-submit")) return pmmSound.play("submit");
   if (target.matches(".pmm-shop-toggle, .pmm-trophy-btn, #reset-record-btn")) return pmmSound.play("coin");
-  if (target.matches(".crt-unit, .calm-award, .dx-item, .ov-card, .project-page a")) return pmmSound.play("card");
+  if (target.matches(".crt-unit, .calm-award, .dx-item, .ov-card, .project-page a, .pp-page a, .pp-page .pp-btn")) return pmmSound.play("card");
   if (target.matches(".dx-filter, .dx-clear, .gx-tab, .sx2-tool, .sx2-skill-btn, .cs-focus-btn, .ed-tool, [data-action], .shelf-reset")) return pmmSound.play("select");
   if (target.matches("summary")) return pmmSound.play(target.parentElement?.open ? "open" : "close");
   if (target.matches("[href], button, [role=button]")) pmmSound.play("click");
@@ -463,184 +477,480 @@ const projectThemeStyle = (project) =>
     .map(([name, value]) => `--project-${name}:${value}`)
     .join(";");
 
-// 13. RENDER — FICHA: genera el caso de estudio solicitado en la URL.
+// 13. RENDER — FICHA DE PROYECTO: expediente con identidad propia, datos clave y navegación guiada.
+/* Identidad por tipo de caso (caseStyle). Edita aquí el lema de cada estilo,
+   o añade `tagline: { es: "...", en: "..." }` directamente en un proyecto de datos.js. */
+const PP_STYLES = {
+  noir: { es: "Investigación, tensión y decisiones", en: "Investigation, tension and choices" },
+  hotel: { es: "Terror que se escapa de la pantalla", en: "Horror that escapes the screen" },
+  arena: { es: "Diseño pensado para jugar en equipo", en: "Design made to be played as a team" },
+  cards: { es: "Reglas que cambian cada ronda", en: "Rules that change every round" },
+  generic: { es: "Caso de estudio", en: "Case study" },
+};
+
 function renderProjectPage() {
   const target = $("#project-page");
   if (!target) return;
+
+  const L = (es, en) => (language === "en" ? en : es);
+  const esc = (v) =>
+    String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const isPlaceholder = (v) =>
+    /^(añadir|add |explica |explain |presenta |introduce |contenido por completar|content to complete|nombre del|member name|puesto del|member role)/i.test(
+      String(v ?? "").trim(),
+    );
+  const clean = (v) => {
+    const s = projectText(v);
+    return s && !isPlaceholder(s) ? String(s) : "";
+  };
+  const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
+  const isVideoFile = (src) => /\.(mp4|webm)(\?.*)?$/i.test(String(src || ""));
+  const onColor = (hex) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+    if (!m) return "#0b0f14";
+    const n = parseInt(m[1], 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.4 ? "#0b0f14" : "#ffffff";
+  };
+
+  target.className = "pp-page";
 
   const params = new URLSearchParams(window.location.search);
   const project = projectBySlug(params.get("project"));
   if (!project) {
     const notFoundTitle = tr("Proyecto no encontrado");
     document.title = `${notFoundTitle} · Pablo`;
+    target.removeAttribute("data-case");
     target.innerHTML = `
-      <article class="project-page-article project-case project-not-found">
-        <p class="eyebrow">${tr("Caso de estudio")}</p>
-        <h1>${notFoundTitle}</h1>
-        <p>${tr("La ficha solicitada no está disponible. Vuelve al portfolio para explorar los casos publicados.")}</p>
-        <a class="button button-primary" href="index.html#projects">${tr("Volver a proyectos")} →</a>
-      </article>`;
+      <div class="pp-wrap">
+        <article class="pp-notfound">
+          <h1>${notFoundTitle}</h1>
+          <p>${tr("La ficha solicitada no está disponible. Vuelve al portfolio para explorar los casos publicados.")}</p>
+          <a class="pp-btn pp-btn--main" href="index.html#projects">${tr("Volver a proyectos")}</a>
+        </article>
+      </div>`;
     return;
   }
 
-  Object.entries(project.theme || {}).forEach(([name, value]) =>
-    target.style.setProperty(`--project-${name}`, value),
-  );
+  /* ---------- Identidad (tema + estilo del caso) ---------- */
+  const caseKey = PP_STYLES[project.caseStyle] ? project.caseStyle : "generic";
+  target.setAttribute("data-case", caseKey);
+  Object.entries(project.theme || {}).forEach(([name, value]) => target.style.setProperty(`--project-${name}`, value));
+  target.style.setProperty("--pp-on-accent", onColor(project.theme?.accent));
 
+  const list = projects.filter((p) => p.published !== false);
+  const pos = Math.max(0, list.indexOf(project));
   const title = projectText(project.title);
+  const typeText = clean(project.type);
+  const mark = String(title).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join("").toUpperCase();
+  const counter = `${String(pos + 1).padStart(2, "0")}/${String(list.length).padStart(2, "0")}`;
+  const tagline = clean(project.tagline) || tr(PP_STYLES[caseKey]);
+  const hrefOf = (p) => `project.html?project=${encodeURIComponent(p.slug.trim())}`;
+
+  /* ---------- Datos ---------- */
+  const status = clean(project.status);
+  const isLive = /proceso|desarrollo|progress|development/i.test(status);
+  const description = clean(project.description);
+  const roleText = clean(project.role);
+  const toolsText = clean(project.tools);
+  const teamMembers = arr(project.team?.members).filter((m) => m && clean(m.name));
+  const teamName = clean(project.team?.name);
+
+  const detailRows = arr(project.summary?.details)
+    .filter((d) => d && clean(d.value))
+    .filter((d) => !/^(equipo|estudio \/ equipo|team|studio \/ team|estado|status)$/i.test(projectText(d.label)))
+    .map((d) => [projectText(d.label), clean(d.value)]);
+  const sameText = (a, b) => String(a).toLowerCase().includes(String(b).toLowerCase()) || String(b).toLowerCase().includes(String(a).toLowerCase());
+  const toolsDuplicated = toolsText && detailRows.some(([, v]) => sameText(v, toolsText));
+
+  const facts = [
+    [L("Formato", "Format"), typeText],
+    [L("Año", "Year"), clean(project.date)],
+    [L("Estado", "Status"), status],
+    ...detailRows,
+    [L("Herramientas", "Tools"), toolsDuplicated ? "" : toolsText],
+    [L("Equipo", "Team"), teamMembers.length ? `${teamName ? teamName + " · " : ""}${teamMembers.length} ${teamMembers.length === 1 ? L("persona", "person") : L("personas", "people")}` : ""],
+  ].filter(([, v]) => v);
+
+  const factsMarkup = facts.length
+    ? `<dl class="pp-facts" aria-label="${L("Ficha técnica", "Key facts")}">${facts
+        .map(([k, v]) => `<div class="pp-fact"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
+        .join("")}</dl>`
+    : "";
+
+  const roleCard = roleText
+    ? `<div class="pp-role"><span>${L("Mi rol en el proyecto", "My role in the project")}</span><strong>${esc(roleText)}</strong></div>`
+    : "";
+
+  /* ---------- Contenido ---------- */
+  const paragraphs = arr(project.summary?.paragraphs).map(clean).filter(Boolean);
+  const gallery = arr(project.gallery).filter((i) => i && (i.src || i.image));
+  const processItems = arr(project.process).filter((i) => i && (clean(i.title) || clean(i.text)));
+  const contributionItems = arr(project.contributions).filter((i) => i && (clean(i.title) || clean(i.text)));
+  const learnedPoints = arr(project.learned?.points).filter((p) => clean(p));
+  const learnedText = clean(project.learned?.text);
+  const hasSummary = paragraphs.length > 0 || teamMembers.length > 0;
+  const hasLearned = Boolean(learnedText || learnedPoints.length);
+  const isStub = !hasSummary && !gallery.length && !contributionItems.length && !hasLearned && !processItems.length;
+  const moreProjects = list.filter((p) => p !== project);
+
+  /* ---------- Portada ---------- */
+  const quiet =
+    document.documentElement.classList.contains("reduce-motion") ||
+    document.documentElement.classList.contains("modo-calma");
+  const poster = project.cardImage && !isVideoFile(project.cardImage) ? `poster="${esc(project.cardImage)}"` : "";
   const heroMedia = project.image
-    ? `<img class="project-page-image" src="${project.image}" alt="${title}">`
+    ? `<img class="pp-cover-media" src="${esc(project.image)}" alt="${esc(title)}">`
     : project.video
-      ? `<video class="project-page-video" controls autoplay muted loop playsinline src="${project.video}"></video>`
-      : "";
-  const heroCover = heroMedia
-    ? `<div class="project-study-cover">${heroMedia}</div>`
-    : "";
-  const paragraphs = arr(project.summary?.paragraphs)
-    .map((item) => `<p>${projectText(item)}</p>`)
-    .join("");
-  const teamMembers = arr(project.team?.members).filter(
-    (member) => member && (member.name || member.role),
-  );
-  const teamDetail = project.team
-    ? `<div class="project-detail-item project-team-inline">
-        <span>${tr("Equipo")}</span>
-        <strong>${projectText(project.team.name)}</strong>
-        <div class="project-team-members">${teamMembers
-          .map(
-            (member) =>
-              `<div class="project-team-member"><b>${projectText(member.name)}</b><span>${projectText(member.role)}</span></div>`,
-          )
-          .join("")}</div>
-      </div>`
-    : "";
-  const details =
-    arr(project.summary?.details)
-      .filter(
-        (item) =>
-          !["Equipo", "Estudio / equipo", "Team", "Studio / team"].includes(
-            projectText(item.label),
-          ),
-      )
-      .map(
-        (item) =>
-          `<div class="project-detail-item"><span>${projectText(item.label)}</span><b>${projectText(item.value)}</b></div>`,
-      )
-      .join("") + teamDetail;
-  const gallery = arr(project.gallery).filter(
-    (item) => item && (item.src || item.image),
-  );
-
-  let nextSectionNumber = 1;
-  const sectionNumber = () =>
-    String(nextSectionNumber++).padStart(2, "0");
-  const summaryNumber = sectionNumber();
-  const galleryNumber = gallery.length ? sectionNumber() : "";
-  const contributionItems = arr(project.contributions).filter(
-    (item) => item && (item.title || item.text),
-  );
-  const contributionsNumber = contributionItems.length ? sectionNumber() : "";
-  const learnedPoints = arr(project.learned?.points).filter(Boolean);
-  const learnedText = projectText(project.learned?.text || "");
-  const hasLearnedSection = Boolean(learnedText || learnedPoints.length);
-  const learnedNumber = hasLearnedSection ? sectionNumber() : "";
-
-  const galleryMarkup = gallery
-    .map((item, index) => {
-      const src = item.src || item.image;
-      const alt = projectText(item.alt) || `${title} ${index + 1}`;
-      const caption = projectText(item.caption || "");
-      return `<figure class="project-gallery-item"><img src="${src}" alt="${alt}" loading="lazy" decoding="async">${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
-    })
-    .join("");
-  const galleryIntro = projectText(project.galleryIntro || "");
-  const gallerySection = gallery.length
-    ? `<section class="project-study-section project-gallery-section">
-        <div class="project-study-heading"><span class="eyebrow">${galleryNumber}</span><div><p class="project-study-kicker">${tr("Galería")}</p><h2>${tr("Galería del proyecto")}</h2></div></div>
-        ${galleryIntro ? `<p class="project-gallery-intro">${galleryIntro}</p>` : ""}
-        <div class="project-gallery-grid">${galleryMarkup}</div>
-      </section>`
-    : "";
-
-  const contributions = contributionItems
-    .map((item, index) => {
-      const media = item.image
-        ? `<figure class="project-contribution-media"><img src="${item.image}" alt="${projectText(item.imageAlt) || projectText(item.title)}" loading="lazy" decoding="async"></figure>`
+      ? `<video class="pp-cover-media" controls ${quiet ? "" : "autoplay"} muted loop playsinline preload="metadata" ${poster} src="${esc(project.video)}"></video>`
+      : project.cardImage
+        ? `<img class="pp-cover-media" src="${esc(project.cardImage)}" alt="${esc(title)}">`
         : "";
-      const textOnlyClass = media ? "" : " is-text-only";
-      return `<article class="project-contribution-block${index % 2 ? " is-reversed" : ""}${textOnlyClass}">
-        <div class="project-contribution-copy">
-          <span class="project-section-number">${String(index + 1).padStart(2, "0")}</span>
-          <h3>${projectText(item.title)}</h3>
-          <p>${projectText(item.text)}</p>
+  const heroCover = heroMedia
+    ? `<div class="pp-cover">${heroMedia}</div>`
+    : `<div class="pp-cover is-empty"><div class="pp-cover-fallback"><b>${esc(mark)}</b><span>${L("Material visual en preparación", "Visual material in progress")}</span></div></div>`;
+
+  /* ---------- Acciones ---------- */
+  const gamepadIcon = `<svg class="pp-ico" viewBox="0 0 64 48" aria-hidden="true" focusable="false"><path d="M14.5 8h35c6.2 0 10.7 4.2 12.1 10.3l2.2 9.8c1.6 7.1-2.1 11.5-6.9 11.5-3.1 0-5.5-1.8-7.8-5l-2.5-3.5H17.4l-2.5 3.5c-2.3 3.2-4.7 5-7.8 5-4.8 0-8.5-4.4-6.9-11.5l2.2-9.8C3.7 12.2 8.3 8 14.5 8Z"/><path d="M16 17v10M11 22h10M44 19h.01M51 25h.01"/></svg>`;
+  const gameUrl = project.website?.enabled !== false ? safeUrl(project.website?.url) : "";
+  const gameLabel = projectText(project.website?.label || "Visitar la página del juego");
+  const extraLinks = arr(project.links)
+    .map((l) => ({ label: projectText(l?.label), url: safeUrl(l?.url) }))
+    .filter((l) => l.label && l.url);
+
+  /* ---------- Capítulos (índice de la barra de navegación) ---------- */
+  const chapters = [];
+  if (hasSummary) chapters.push(["pp-summary", L("Resumen", "Summary")]);
+  if (processItems.length) chapters.push(["pp-process", L("Proceso", "Process")]);
+  if (gallery.length) chapters.push(["pp-gallery", L("Galería", "Gallery")]);
+  if (contributionItems.length) chapters.push(["pp-work", L("Mis contribuciones", "My contributions")]);
+  if (hasLearned) chapters.push(["pp-learned", L("Lo aprendido", "What I learned")]);
+  if (moreProjects.length) chapters.push(["pp-more", L("Más proyectos", "More projects")]);
+
+  const heading = (id, h2, intro) =>
+    `<div class="pp-heading"><h2 id="${id}-title">${h2}</h2>${intro ? `<p>${esc(intro)}</p>` : ""}</div>`;
+
+  /* ---------- Resumen + equipo ---------- */
+  const isMe = (name) => /pablo\s+men[eé]ndez/i.test(name);
+  const teamCard = teamMembers.length
+    ? `<aside class="pp-team" aria-label="${L("Equipo", "Team")}">
+        <h3>${L("Equipo", "Team")}${teamName ? ` <span>${esc(teamName)}</span>` : ""}</h3>
+        <ul>${teamMembers
+          .map((m) => {
+            const name = projectText(m.name);
+            const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join("").toUpperCase();
+            return `<li class="${isMe(name) ? "is-me" : ""}">
+              <i aria-hidden="true">${esc(initials)}</i>
+              <div><b>${esc(name)}${isMe(name) ? ` <em>${L("yo", "me")}</em>` : ""}</b><span>${esc(clean(m.role))}</span></div>
+            </li>`;
+          })
+          .join("")}</ul>
+      </aside>`
+    : "";
+  const summarySection = hasSummary
+    ? `<section class="pp-section" id="pp-summary" aria-labelledby="pp-summary-title">
+        ${heading("pp-summary", L("De qué va el proyecto", "What the project is about"), L("Contexto, objetivo de diseño y personas que lo hicieron posible.", "Context, design goal and the people behind it."))}
+        <div class="pp-summary-grid${teamCard ? "" : " is-single"}">
+          <div class="pp-prose">${paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+          ${teamCard}
         </div>
-        ${media}
-      </article>`;
-    })
-    .join("");
-  const contributionSection = contributions
-    ? `<section class="project-study-section project-contributions-section">
-        <div class="project-study-heading"><span class="eyebrow">${contributionsNumber}</span><div><p class="project-study-kicker">${tr("Mis contribuciones")}</p><h2>${tr("Mis contribuciones")}</h2></div></div>
-        <div class="project-contributions-stack">${contributions}</div>
-      </section>`
-    : "";
-  const learnedList = learnedPoints.length
-    ? `<ul>${learnedPoints.map((point) => `<li>${projectText(point)}</li>`).join("")}</ul>`
-    : "";
-  const learnedSection = hasLearnedSection
-    ? `<section class="project-study-section project-learned-section">
-        <div class="project-study-heading"><span class="eyebrow">${learnedNumber}</span><div><p class="project-study-kicker">${tr("Lo aprendido")}</p><h2>${tr("Lo aprendido")}</h2></div></div>
-        <div class="project-learned-content">${learnedText ? `<p>${learnedText}</p>` : ""}${learnedList}</div>
       </section>`
     : "";
 
-  const websiteReady =
-    project.website?.enabled !== false && project.website?.url;
-  const websiteLabel = projectText(
-    project.website?.label || "Visitar la página del juego",
-  );
-  const gamepadIcon = `<svg class="gamepad-icon" viewBox="0 0 64 48" aria-hidden="true" focusable="false"><path d="M14.5 8h35c6.2 0 10.7 4.2 12.1 10.3l2.2 9.8c1.6 7.1-2.1 11.5-6.9 11.5-3.1 0-5.5-1.8-7.8-5l-2.5-3.5H17.4l-2.5 3.5c-2.3 3.2-4.7 5-7.8 5-4.8 0-8.5-4.4-6.9-11.5l2.2-9.8C3.7 12.2 8.3 8 14.5 8Z"/><path d="M16 17v10M11 22h10M44 19h.01M51 25h.01"/></svg>`;
-  const website = websiteReady
-    ? `<a class="project-floating-game-link" data-game-link href="${project.website.url}" target="_blank" rel="noreferrer" aria-label="${websiteLabel}" title="${websiteLabel}">${gamepadIcon}</a>`
+  /* ---------- Proceso (opcional: project.process = [{title, text}]) ---------- */
+  const processSection = processItems.length
+    ? `<section class="pp-section" id="pp-process" aria-labelledby="pp-process-title">
+        ${heading("pp-process", L("Cómo lo construimos", "How we built it"), clean(project.processIntro))}
+        <ol class="pp-steps">${processItems
+          .map((s) => `<li><h3>${esc(clean(s.title))}</h3><p>${esc(clean(s.text))}</p></li>`)
+          .join("")}</ol>
+      </section>`
     : "";
 
-  document.title = `${title} · Pablo`;
-  target.innerHTML = `<article class="project-page-article project-case ${project.visual}">
-    <a class="project-back" href="index.html#projects">← ${tr("Volver a proyectos")}</a>
-    <header class="project-study-hero">
-      <p class="eyebrow">${projectText(project.type)}</p>
-      <h1>${title}</h1>
-      <p class="project-page-lede">${projectText(project.description)}</p>
-      <div class="project-role-tools" aria-label="${language === "en" ? "Role and tools" : "Rol y herramientas"}">
-        <div class="project-role-tools-item"><span>${tr("Mi rol")}</span><strong>${projectText(project.role)}</strong></div>
-        <div class="project-role-tools-item"><span>${tr("Herramientas")}</span><strong>${projectText(project.tools)}</strong></div>
+  /* ---------- Galería ---------- */
+  let zoomIndex = -1;
+  const gallerySection = gallery.length
+    ? `<section class="pp-section" id="pp-gallery" aria-labelledby="pp-gallery-title">
+        ${heading("pp-gallery", L("Galería del proyecto", "Project gallery"), clean(project.galleryIntro) || L("Capturas y escenas del juego. Pulsa una imagen para ampliarla.", "Captures and scenes from the game. Select an image to enlarge it."))}
+        <div class="pp-gallery">${gallery
+          .map((item, i) => {
+            const src = item.src || item.image;
+            const alt = projectText(item.alt) || `${title} ${i + 1}`;
+            const caption = projectText(item.caption || "");
+            if (isVideoFile(src)) {
+              return `<figure class="pp-shot"><video src="${esc(src)}" ${quiet ? "" : "autoplay"} muted loop playsinline controls preload="metadata" aria-label="${esc(alt)}"></video>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ""}</figure>`;
+            }
+            zoomIndex += 1;
+            return `<figure class="pp-shot is-zoom" data-pp-zoom="${zoomIndex}" tabindex="0" role="button" aria-label="${esc(L("Ampliar imagen", "Enlarge image"))}: ${esc(caption || alt)}">
+              <img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-caption="${esc(caption)}">
+              ${caption ? `<figcaption>${esc(caption)}</figcaption>` : ""}
+              <span class="pp-zoom-ico" aria-hidden="true">⤢</span>
+            </figure>`;
+          })
+          .join("")}</div>
+      </section>`
+    : "";
+
+  /* ---------- Contribuciones ---------- */
+  const contributionSection = contributionItems.length
+    ? `<section class="pp-section" id="pp-work" aria-labelledby="pp-work-title">
+        ${heading("pp-work", L("Mis contribuciones", "My contributions"), L("Qué hice yo y qué decisiones tomé dentro del equipo.", "What I did and which decisions I made within the team."))}
+        <div class="pp-work">${contributionItems
+          .map((item) => {
+            const media = item.image
+              ? `<figure class="pp-work-media"><img src="${esc(item.image)}" alt="${esc(projectText(item.imageAlt) || projectText(item.title))}" loading="lazy" decoding="async"></figure>`
+              : "";
+            return `<article class="pp-work-item${media ? "" : " is-text"}">
+              <div class="pp-work-copy"><h3>${esc(clean(item.title))}</h3><p>${esc(clean(item.text))}</p></div>
+              ${media}
+            </article>`;
+          })
+          .join("")}</div>
+      </section>`
+    : "";
+
+  /* ---------- Aprendizaje ---------- */
+  const learnedSection = hasLearned
+    ? `<section class="pp-section" id="pp-learned" aria-labelledby="pp-learned-title">
+        ${heading("pp-learned", L("Lo aprendido", "What I learned"), L("Lo que me llevo para el próximo proyecto.", "What I take away for the next project."))}
+        ${learnedText ? `<blockquote class="pp-quote">${esc(learnedText)}</blockquote>` : ""}
+        ${learnedPoints.length ? `<ul class="pp-takeaways">${learnedPoints.map((p) => `<li>${esc(projectText(p))}</li>`).join("")}</ul>` : ""}
+      </section>`
+    : "";
+
+  const stubSection = isStub
+    ? `<section class="pp-section pp-soon" aria-labelledby="pp-soon-title">
+        <h2 id="pp-soon-title">${L("Esta ficha se está terminando", "This case study is being finished")}</h2>
+        <p>${L("Estoy preparando el contexto, las decisiones de diseño y mi aportación. Vuelve pronto o echa un vistazo al resto de proyectos.", "I am preparing the context, design decisions and my contribution. Check back soon or explore the other projects.")}</p>
+      </section>`
+    : "";
+
+  /* ---------- Más proyectos + contacto ---------- */
+  const prev = list[(pos - 1 + list.length) % list.length];
+  const next = list[(pos + 1) % list.length];
+  const moreSection = moreProjects.length
+    ? `<section class="pp-section" id="pp-more" aria-labelledby="pp-more-title">
+        ${heading("pp-more", L("Más proyectos", "More projects"), L("Otros casos del portfolio.", "Other case studies in the portfolio."))}
+        <div class="pp-more">${moreProjects
+          .map((p) => {
+            const thumb = p.cardImage || p.image;
+            const pm = String(projectText(p.title)).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join("").toUpperCase();
+            const dir = p === prev && p !== next ? L("Anterior", "Previous") : p === next && p !== prev ? L("Siguiente", "Next") : "";
+            return `<a class="pp-card" style="${esc(projectThemeStyle(p))}" href="${hrefOf(p)}">
+              <span class="pp-card-thumb">${thumb && !isVideoFile(thumb) ? `<img src="${esc(thumb)}" alt="" loading="lazy" decoding="async">` : `<b>${esc(pm)}</b>`}</span>
+              <span class="pp-card-body">
+                ${dir ? `<small>${dir}</small>` : ""}
+                <strong>${esc(projectText(p.title))}</strong>
+                <span>${esc(clean(p.type))}${clean(p.status) ? ` · ${esc(clean(p.status))}` : ""}</span>
+              </span>
+            </a>`;
+          })
+          .join("")}</div>
+      </section>`
+    : "";
+
+  const contactBand = `<section class="pp-contact" aria-label="${L("Contacto", "Contact")}">
+      <div>
+        <h2>${L("¿Quieres saber más de este proyecto?", "Want to know more about this project?")}</h2>
+        <p>${L("Cuéntame qué te interesa y te respondo con más detalle.", "Tell me what interests you and I will reply in more detail.")}</p>
       </div>
-      ${heroCover}
-    </header>
+      <a class="pp-btn pp-btn--main" href="index.html#contact">${L("Ir a contacto", "Get in touch")}</a>
+    </section>`;
 
-    <section class="project-study-section project-summary-section">
-      <div class="project-study-heading"><span class="eyebrow">${summaryNumber}</span><div><p class="project-study-kicker">${tr("Resumen")}</p><h2>${tr("Resumen del juego")}</h2></div></div>
-      <div class="project-summary-layout"><div class="project-summary-copy">${paragraphs}</div><aside class="project-details-card">${details}</aside></div>
-    </section>
+  /* ---------- Barra de navegación fija ---------- */
+  const stepLink = (p, dir) =>
+    `<a class="pp-step" href="${hrefOf(p)}" aria-label="${dir === "prev" ? L("Proyecto anterior", "Previous project") : L("Proyecto siguiente", "Next project")}: ${esc(projectText(p.title))}" title="${esc(projectText(p.title))}">${dir === "prev" ? "‹" : "›"}</a>`;
+  const subnav = `<div class="pp-subnav">
+      <div class="pp-progress" aria-hidden="true"><i></i></div>
+      <div class="pp-wrap pp-subnav-in">
+        <a class="pp-sub-back" href="index.html#projects"><span aria-hidden="true">←</span> ${tr("Volver a proyectos")}</a>
+        ${chapters.length > 1 ? `<nav class="pp-chapters" aria-label="${L("Secciones de la ficha", "Case study sections")}">${chapters
+          .map(([id, label]) => `<a href="#${id}" data-pp-ch="${id}">${esc(label)}</a>`)
+          .join("")}</nav>` : `<span class="pp-sub-title">${esc(title)}</span>`}
+        ${list.length > 1 ? `<div class="pp-steps-nav" role="group" aria-label="${L("Cambiar de proyecto", "Switch project")}">${stepLink(prev, "prev")}<span class="pp-count" aria-hidden="true">${counter}</span>${stepLink(next, "next")}</div>` : ""}
+      </div>
+    </div>`;
 
-    ${gallerySection}
-    ${contributionSection}
-    ${learnedSection}
-    ${website}
-  </article>`;
+  /* ---------- Montaje ---------- */
+  document.title = `${title} · Pablo`;
+  document
+    .querySelector('meta[name="description"]')
+    ?.setAttribute("content", description || `${title} — ${L("proyecto del portfolio de Pablo Menéndez-Morán.", "project from Pablo Menéndez-Morán's portfolio.")}`);
 
-  const gameLink = target.querySelector("[data-game-link]");
-  if (gameLink) {
-    gameLink.addEventListener("click", (event) => {
-      const message =
-        language === "en"
-          ? "Do you want to visit the game's website?"
-          : "¿Quieres visitar la página web del juego?";
-      if (!window.confirm(message)) event.preventDefault();
-    });
-  }
+  target.innerHTML = `
+    ${subnav}
+    <article class="pp-article" aria-labelledby="pp-title">
+      <header class="pp-hero" id="pp-top">
+        <div class="pp-wrap pp-hero-grid">
+          <div class="pp-hero-copy">
+            <nav class="pp-crumbs" aria-label="${L("Ruta", "Breadcrumb")}">
+              <a href="index.html#top">${L("Inicio", "Home")}</a><span aria-hidden="true">/</span>
+              <a href="index.html#projects">${L("Proyectos", "Projects")}</a><span aria-hidden="true">/</span>
+              <span aria-current="page">${esc(title)}</span>
+            </nav>
+            <p class="pp-file"><span class="pp-file-no">${L("Caso", "Case")} ${counter}</span>${status ? `<span class="pp-chip${isLive ? " is-live" : ""}">${esc(status)}</span>` : ""}</p>
+            <h1 id="pp-title" class="pp-title">${esc(title)}</h1>
+            <p class="pp-tagline">${esc(tagline)}</p>
+            ${description ? `<p class="pp-lede">${esc(description)}</p>` : ""}
+            ${roleCard}
+            <div class="pp-actions">
+              ${gameUrl ? `<a class="pp-btn pp-btn--main" href="${esc(gameUrl)}" target="_blank" rel="noopener noreferrer">${gamepadIcon}<span>${esc(gameLabel)}</span><span class="pp-sr"> (${L("se abre en otra pestaña", "opens in a new tab")})</span></a>` : ""}
+              ${extraLinks.map((l) => `<a class="pp-btn pp-btn--ghost" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}<span class="pp-sr"> (${L("se abre en otra pestaña", "opens in a new tab")})</span></a>`).join("")}
+              ${chapters.length ? `<a class="pp-btn pp-btn--ghost" href="#${chapters[0][0]}" data-pp-ch-jump>${L("Leer el caso", "Read the case")} <span aria-hidden="true">↓</span></a>` : ""}
+            </div>
+          </div>
+          ${heroCover}
+        </div>
+        <div class="pp-wrap">${factsMarkup}</div>
+      </header>
+      <div class="pp-wrap pp-body">
+        ${summarySection}
+        ${processSection}
+        ${gallerySection}
+        ${contributionSection}
+        ${learnedSection}
+        ${stubSection}
+        ${moreSection}
+        ${contactBand}
+      </div>
+    </article>
+    <div class="pp-lightbox" hidden role="dialog" aria-modal="true" aria-label="${L("Visor de imágenes", "Image viewer")}">
+      <button type="button" class="pp-lb-btn pp-lb-close" aria-label="${L("Cerrar", "Close")}">×</button>
+      <button type="button" class="pp-lb-btn pp-lb-prev" aria-label="${L("Anterior", "Previous")}">‹</button>
+      <figure><img alt=""><figcaption></figcaption></figure>
+      <button type="button" class="pp-lb-btn pp-lb-next" aria-label="${L("Siguiente", "Next")}">›</button>
+    </div>`;
+
+  setupProjectPageExtras(target);
 }
 
+/* Extras de la ficha: medidas de la cabecera, saltos suaves, visor de imágenes, progreso y sección activa. */
+function setupProjectPageExtras(target) {
+  const reduced = () =>
+    document.documentElement.classList.contains("reduce-motion") ||
+    document.documentElement.classList.contains("modo-calma") ||
+    (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  /* Altura de la cabecera del sitio y de la barra de la ficha */
+  const layout = () => {
+    const root = document.querySelector("#project-page");
+    if (!root) return;
+    const topbar = document.querySelector(".topbar");
+    const h = topbar ? Math.round(topbar.getBoundingClientRect().height) : 0;
+    root.style.setProperty("--pp-top", `${h}px`);
+    const sub = root.querySelector(".pp-subnav");
+    root.style.setProperty("--pp-sub", `${sub ? Math.round(sub.getBoundingClientRect().height) : 0}px`);
+  };
+  layout();
+
+  /* Saltos a secciones */
+  target.querySelectorAll('a[href^="#pp-"]').forEach((a) => {
+    a.addEventListener("click", (event) => {
+      const dest = document.getElementById(a.getAttribute("href").slice(1));
+      if (!dest) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dest.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+      try { history.replaceState(null, "", `#${dest.id}`); } catch (e) {}
+    });
+  });
+
+  /* Visor de imágenes */
+  const lb = target.querySelector(".pp-lightbox");
+  const figs = [...target.querySelectorAll("[data-pp-zoom]")];
+  let current = -1;
+  let opener = null;
+  const show = (i) => {
+    if (!lb || !figs.length) return;
+    current = (i + figs.length) % figs.length;
+    const img = figs[current].querySelector("img");
+    lb.querySelector("img").src = img.currentSrc || img.src;
+    lb.querySelector("img").alt = img.alt;
+    lb.querySelector("figcaption").textContent = img.dataset.caption || "";
+    lb.classList.toggle("is-single", figs.length < 2);
+  };
+  const open = (i, from) => {
+    opener = from;
+    lb.hidden = false;
+    document.body.classList.add("pp-lb-open");
+    show(i);
+    lb.querySelector(".pp-lb-close").focus();
+  };
+  const close = () => {
+    if (!lb || lb.hidden) return;
+    lb.hidden = true;
+    current = -1;
+    document.body.classList.remove("pp-lb-open");
+    opener?.focus?.();
+  };
+  figs.forEach((fig, i) => {
+    fig.addEventListener("click", () => open(i, fig));
+    fig.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(i, fig); }
+    });
+  });
+  lb?.querySelector(".pp-lb-close").addEventListener("click", close);
+  lb?.querySelector(".pp-lb-prev").addEventListener("click", () => show(current - 1));
+  lb?.querySelector(".pp-lb-next").addEventListener("click", () => show(current + 1));
+  lb?.addEventListener("click", (e) => { if (e.target === lb) close(); });
+
+  /* Teclado del visor (una sola vez): en captura para que Esc no vuelva a la lista de proyectos */
+  if (!window.__ppKeys) {
+    window.__ppKeys = true;
+    window.addEventListener("keydown", (e) => {
+      const box = document.querySelector(".pp-lightbox");
+      if (!box || box.hidden) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); box.querySelector(".pp-lb-close").click(); }
+      else if (e.key === "ArrowLeft") box.querySelector(".pp-lb-prev").click();
+      else if (e.key === "ArrowRight") box.querySelector(".pp-lb-next").click();
+    }, true);
+  }
+
+  /* Progreso de lectura + sección activa (una sola vez) */
+  let lastActive = null;
+  const update = () => {
+    const root = document.querySelector("#project-page");
+    const bar = root?.querySelector(".pp-progress i");
+    if (!bar) return;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    const links = [...root.querySelectorAll(".pp-chapters a")];
+    const sub = root.querySelector(".pp-subnav");
+    const line = (sub ? sub.getBoundingClientRect().bottom : 0) + window.innerHeight * 0.18;
+    let active = null;
+    links.forEach((a) => {
+      const sec = document.getElementById(a.dataset.ppCh);
+      if (sec && sec.getBoundingClientRect().top <= line) active = a;
+    });
+    links.forEach((a) => {
+      const on = a === active;
+      a.classList.toggle("is-active", on);
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+    if (active && active !== lastActive) {
+      const nav = active.parentElement;
+      if (nav && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2, behavior: reduced() ? "auto" : "smooth" });
+      }
+    }
+    lastActive = active;
+  };
+  if (!window.__ppScroll) {
+    window.__ppScroll = true;
+    let tick = false;
+    window.addEventListener("scroll", () => {
+      if (tick) return;
+      tick = true;
+      requestAnimationFrame(() => { tick = false; update(); });
+    }, { passive: true });
+    window.addEventListener("resize", () => { layout(); update(); });
+  }
+  update();
+  window.addEventListener("load", () => { layout(); update(); }, { once: true });
+}
 // 14. DOCUMENTACIÓN: archivo de casos (índice de expedientes, documento abierto y ficha de análisis).
 let activeDocumentFilter = "all";
 let documentQuery = "";
@@ -2102,6 +2412,13 @@ function setupFloatingPhysics() {
     });
     highScoreWrapper.appendChild(resetRecordBtn);
   }
+  window.addEventListener("pmm:progress-reset", () => {
+    highScore = 0;
+    if (highScoreDisplay) {
+      highScoreDisplay.textContent = "0";
+      highScoreDisplay.classList.remove("is-record-glowing-loop");
+    }
+  });
 
   let multiplierBadge = document.getElementById("physics-multiplier-badge");
   if (!multiplierBadge && scoreCounterWrapper) {
@@ -2983,28 +3300,7 @@ function setupFloatingPhysics() {
         : t("Reinicio secreto desbloqueado.", "Secret reset unlocked."));
       if (!secretReset.hidden) secretReset.focus();
     });
-    secretReset?.addEventListener("click", () => {
-      const ok = window.confirm(t(
-        "¿Reiniciar trofeos, monedas y cursores comprados? Esta acción no se puede deshacer.",
-        "Reset trophies, coins and purchased cursors? This cannot be undone."
-      ));
-      if (!ok) return;
-      ["coins", "trophies", "claimed", "cur_owned", "cur_eq", "pokes", "physics_record_beats", "physics_tracked_best", "played", "bricks_broken", "star_bursts"].forEach((key) => {
-        try { localStorage.removeItem("pmm:" + key); } catch { /* almacenamiento bloqueado */ }
-      });
-      try { sessionStorage.removeItem("pmm:session:experience-flags"); } catch { /* almacenamiento bloqueado */ }
-      coins = 0;
-      won = {};
-      Object.keys(claimed).forEach((key) => delete claimed[key]);
-      recordBeats = 0;
-      pokes = 0;
-      trackedBest = null;
-      beatInCurrentRun = false;
-      secretReset.hidden = true;
-      drawHud();
-      window.dispatchEvent(new Event("pmm:progress-reset"));
-      toast(t("Progreso reiniciado a 0.", "Progress reset to 0."));
-    });
+    secretReset?.addEventListener("click", () => window.pmmResetProgress?.());
 
     if (earned) {
       clearTimeout(earnedRevealTimer);
@@ -3110,7 +3406,7 @@ function setupFloatingPhysics() {
     has: (key) => Boolean(claimed[key]),
     getCoins: () => coins,
     onHud: (fn) => hudListeners.push(fn),
-    resetProgress: () => q("#pmm-secret-reset")?.click(),
+    resetProgress: () => window.pmmResetProgress?.(),
   };
 
 
@@ -3170,6 +3466,17 @@ function setupFloatingPhysics() {
 
   /* ---------- Retrato interactivo ---------- */
   let pokes = store.get("pokes", 0);
+  window.addEventListener("pmm:progress-reset", () => {
+    coins = 0;
+    won = {};
+    Object.keys(claimed).forEach((key) => delete claimed[key]);
+    recordBeats = 0;
+    pokes = 0;
+    trackedBest = null;
+    beatInCurrentRun = false;
+    lastSeenScore = parseScore(q("#score-display")) || 0;
+    drawHud();
+  });
   let bubbleTimer = 0;
   const lines = [
     ["¡Hadouken! Ese golpe tenía buen game feel.", "Hadouken! That hit had great game feel."],
@@ -6597,6 +6904,8 @@ function setupFloatingPhysics() {
   /* Sonido breve de sello (solo tras un clic del usuario) */
   let audio = null;
   function thunk() {
+    const vs = window.pmmSound?.enabled === false ? 0 : (window.pmmSound?.gainScale ?? 1);
+    if (!(vs > 0)) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       const now = audio.currentTime;
@@ -6605,7 +6914,7 @@ function setupFloatingPhysics() {
       osc.type = "square";
       osc.frequency.setValueAtTime(120, now);
       osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
-      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.setValueAtTime(0.16 * vs, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
       osc.connect(gain).connect(audio.destination);
       osc.start(now);
@@ -6617,6 +6926,8 @@ function setupFloatingPhysics() {
 
   /* Campanilla de ventanilla para ¡Siguiente! */
   function bell() {
+    const vs = window.pmmSound?.enabled === false ? 0 : (window.pmmSound?.gainScale ?? 1);
+    if (!(vs > 0)) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state === "suspended") audio.resume();
@@ -6626,7 +6937,7 @@ function setupFloatingPhysics() {
         const gain = audio.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(vol, now);
+        gain.gain.setValueAtTime(vol * vs, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5 + i * 0.12);
         osc.connect(gain).connect(audio.destination);
         osc.start(now);
@@ -6965,6 +7276,95 @@ function setupFloatingPhysics() {
     setOpen(false, true);
   }, true);
   sync(document.documentElement.lang === "en" ? "en" : "es");
+})();
+
+/* AJUSTES · botón de la cabecera: modo sin distracciones, volumen y silencio.
+   El modo sin distracciones lo sigue gestionando su propio bloque (#calm-toggle);
+   aquí solo se abre el panel y se conecta el audio con pmmSound. */
+(() => {
+  "use strict";
+  const box = document.getElementById("settings-menu");
+  if (!box) return;
+  const btn = document.getElementById("settings-toggle");
+  const panel = document.getElementById("settings-panel");
+  const mute = document.getElementById("settings-mute");
+  const slider = document.getElementById("settings-volume");
+  const out = document.getElementById("settings-volume-out");
+  if (!btn || !panel || !mute || !slider || !out) return;
+
+  const COPY = {
+    es: { settings: "Ajustes", sound: "Sonido", volume: "Volumen", mute: "Silenciar", unmute: "Activar sonido", accessibility: "Accesibilidad", reduceMotion: "Reducir movimiento", highContrast: "Alto contraste", crtEffect: "Efecto CRT", resetProgress: "Restablecer progreso" },
+    en: { settings: "Settings", sound: "Sound", volume: "Volume", mute: "Mute", unmute: "Unmute", accessibility: "Accessibility", reduceMotion: "Reduce motion", highContrast: "High contrast", crtEffect: "CRT effect", resetProgress: "Reset progress" },
+  };
+  const html = document.documentElement;
+  const copy = () => COPY[html.lang === "en" ? "en" : "es"];
+
+  const setOpen = (open, focusBack) => {
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) (panel.querySelector("#calm-toggle") || mute).focus();
+    else if (focusBack) btn.focus();
+  };
+
+  const render = () => {
+    const c = copy();
+    const sound = window.pmmSound;
+    const muted = sound ? !sound.enabled : false;
+    const pct = Math.round((sound ? sound.volume : 0.5) * 100);
+    slider.value = String(pct);
+    slider.style.setProperty("--fill", pct + "%");
+    slider.setAttribute("aria-valuetext", pct + "%");
+    out.textContent = pct + "%";
+    mute.setAttribute("aria-pressed", String(muted));
+    mute.setAttribute("aria-label", muted ? c.unmute : c.mute);
+    mute.title = muted ? c.unmute : c.mute;
+    slider.setAttribute("aria-label", c.volume);
+    btn.setAttribute("aria-label", c.settings);
+    btn.title = c.settings;
+    panel.setAttribute("aria-label", c.settings);
+    panel.classList.toggle("is-muted", muted);
+    panel.querySelectorAll("[data-set]").forEach((el) => { el.textContent = c[el.dataset.set] || el.textContent; });
+  };
+
+  btn.addEventListener("click", () => setOpen(panel.hidden));
+
+  const resetButton = panel.querySelector("#settings-reset-progress");
+  resetButton?.addEventListener("click", () => {
+    const resetProgress = window.pmmGame?.resetProgress || window.pmmResetProgress;
+    if (typeof resetProgress === "function") resetProgress();
+  });
+
+  mute.addEventListener("click", () => {
+    const sound = window.pmmSound;
+    if (!sound) return;
+    sound.setEnabled(!sound.enabled);
+    // Si estaba en 0 %, al activar el sonido se recupera un volumen audible.
+    if (sound.enabled && sound.volume === 0) sound.setVolume(0.5);
+    render();
+    if (sound.enabled) sound.play("select");
+  });
+
+  slider.addEventListener("input", () => {
+    const sound = window.pmmSound;
+    if (!sound) return;
+    const value = Number(slider.value) / 100;
+    sound.setVolume(value);
+    if (value > 0 && !sound.enabled) sound.setEnabled(true); // mover el volumen reactiva el sonido
+    render();
+  });
+  slider.addEventListener("change", () => window.pmmSound?.play("select"));
+
+  document.addEventListener("click", (e) => { if (!panel.hidden && !box.contains(e.target)) setOpen(false); });
+  /* En captura para que Escape no dispare además la salida de la ficha de proyecto */
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || panel.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(false, true);
+  }, true);
+
+  new MutationObserver(render).observe(html, { attributes: true, attributeFilter: ["lang"] });
+  render();
 })();
 
 /* NAVEGACIÓN · transición estilo RPG/Pokémon (3 variantes que rotan en cada clic)
@@ -7373,6 +7773,7 @@ function setupFloatingPhysics() {
    HABILIDADES · versión simple y visual (prefijo sx2-)
    Se carga DESPUÉS de main.js y sustituye a window.renderSkills.
    Estructura: 4 áreas (tarjetas con imagen) → lista de habilidades → ficha.
+   Extras: misión secundaria aleatoria y tiradas con crítico natural.
    ========================================================================== */
 (() => {
   "use strict";
@@ -7400,6 +7801,25 @@ function setupFloatingPhysics() {
       clear: "Quitar filtro",
       uses: (n) => (n === 1 ? "1 habilidad" : `${n} habilidades`),
       levels: ["", "Aprendiz", "Básico", "Competente", "Avanzado", "Experto"],
+      questBtn: "Misión secundaria", questAgain: "Otra misión", questLabel: "Misión secundaria",
+      questIntro: "¿Aburrido? Te asigno una habilidad al azar y un reto tonto de una línea.",
+      questYour: "Tu misión: ",
+      verdicts: {
+        low: ["Lo has intentado con mucho estilo.", "El dado dice «casi». El dado miente poco.", "Eso se arregla con otra iteración y un café."],
+        mid: ["Resultado sólido: nada épico, nada roto.", "Aprobado con la cabeza bien alta.", "Funciona. Y funcionar ya es bastante."],
+        high: ["Ejecución limpia. Se oyen aplausos lejanos.", "Eso sí que es oficio.", "El equipo te mira con respeto sospechoso."],
+        fumble: [
+          "Tu prototipo se desmonta en directo mientras alguien grita «¿quién ha tocado el build?».",
+          "Borras la carpeta equivocada y el silencio dura exactamente tres segundos.",
+          "El playtest termina cuando el tester pregunta «¿esto es el menú o el juego?».",
+        ],
+        crit: [
+          "Un coro de checkpoints canta a tu paso y el café se rellena solo.",
+          "Todo compila a la primera. Sospechoso, pero glorioso.",
+          "El jugador sonríe sin saber por qué. Eso es game feel.",
+        ],
+        titles: ["Archimago del Pixel", "Leyenda del Playtest", "Señor de las Mecánicas", "Maestro del Game Feel"],
+      },
     },
     en: {
       steps: ["Pick a class", "Choose a skill", "Read its sheet"],
@@ -7420,6 +7840,25 @@ function setupFloatingPhysics() {
       clear: "Clear filter",
       uses: (n) => (n === 1 ? "1 skill" : `${n} skills`),
       levels: ["", "Apprentice", "Basic", "Proficient", "Advanced", "Expert"],
+      questBtn: "Side quest", questAgain: "Another quest", questLabel: "Side quest",
+      questIntro: "Bored? I'll assign a random skill and a silly one-line challenge.",
+      questYour: "Your quest: ",
+      verdicts: {
+        low: ["You tried it with great style.", "The die says “almost”. The die rarely lies.", "Nothing another iteration and a coffee can't fix."],
+        mid: ["Solid result: nothing epic, nothing broken.", "Passed with your head held high.", "It works. And working is already plenty."],
+        high: ["Clean execution. Distant applause is heard.", "That is what craft looks like.", "The team looks at you with suspicious respect."],
+        fumble: [
+          "Your prototype falls apart live while someone shouts “who touched the build?”.",
+          "You delete the wrong folder and the silence lasts exactly three seconds.",
+          "The playtest ends when the tester asks “is this the menu or the game?”.",
+        ],
+        crit: [
+          "A choir of checkpoints sings as you pass and your coffee refills itself.",
+          "Everything compiles first try. Suspicious, but glorious.",
+          "The player smiles without knowing why. That is game feel.",
+        ],
+        titles: ["Pixel Archmage", "Playtest Legend", "Lord of Mechanics", "Game Feel Master"],
+      },
     },
   };
 
@@ -7432,7 +7871,7 @@ function setupFloatingPhysics() {
 
   const D20 = '<svg class="sx2-d20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><path d="M12 2.5 7.8 14.2h8.4zM3.5 7.5l4.3 6.7M20.5 7.5l-4.3 6.7M7.8 14.2 12 21.5l4.2-7.3"/></svg>';
 
-  /* n: nombre · l: nivel 1-5 · d: qué es · h: cómo la aplico · t: herramientas */
+  /* n: nombre · l: nivel 1-5 · d: qué es · h: cómo la aplico · t: herramientas · q: misión tonta */
   const AREAS = [
     {
       id: "design", color: "#e3b95c", main: true, icon: ICON.design,
@@ -7446,31 +7885,38 @@ function setupFloatingPhysics() {
         { n: ["Diseño de narrativa", "Narrative design"], l: 5,
           d: ["Crear y estructurar historia, personajes, universo y diálogos, integrándolos con las mecánicas y la experiencia del jugador.", "Creating and structuring story, characters, world and dialogue, woven into the mechanics and the player experience."],
           h: ["Parto de la mecánica central y construyo la historia alrededor para que ambas se refuercen, no que compitan.", "I start from the core mechanic and build the story around it so both reinforce each other instead of competing."],
-          t: ["Notion", "Miro"] },
+          t: ["Notion", "Miro"],
+          q: ["Cuenta tu desayuno con tres giros de guion y un villano: la tostadora.", "Tell the story of your breakfast with three plot twists and a villain: the toaster."] },
         { n: ["Level design", "Level design"], l: 5,
           d: ["Diseñar espacios jugables, recorridos, retos, objetivos y ritmo para una experiencia equilibrada y atractiva.", "Designing playable spaces, routes, challenges, goals and pacing for a balanced, engaging experience."],
           h: ["Esbozo el recorrido, marco los picos de dificultad y de calma, y lo pruebo en graybox antes de pulir.", "I sketch the route, mark the peaks of challenge and calm, and test it in graybox before polishing."],
-          t: ["Unity", "Unreal", "Miro"] },
+          t: ["Unity", "Unreal", "Miro"],
+          q: ["Diseña el camino de tu cama al baño de madrugada, con jefe final: el escalón suelto.", "Design the route from bed to bathroom at night, with a final boss: the loose step."] },
         { n: ["Diseño de sistemas", "Systems design"], l: 5,
           d: ["Definir reglas, mecánicas, progresión, recursos y las relaciones entre los sistemas que forman el juego.", "Defining rules, mechanics, progression, resources and how the systems of a game relate to each other."],
           h: ["Modelo los bucles de juego, equilibro números en hojas y valido con prototipos jugables.", "I model the game loops, balance numbers in sheets and validate with playable prototypes."],
-          t: ["Notion", "Miro", "Construct"] },
+          t: ["Notion", "Miro", "Construct"],
+          q: ["Convierte tu semana en un bucle de juego con XP por fregar los platos.", "Turn your week into a game loop with XP for doing the dishes."] },
         { n: ["UX/UI", "UX/UI"], l: 5,
           d: ["Diseñar y optimizar la experiencia de usuario para que interfaces, sistemas y mecánicas sean claros, intuitivos y accesibles.", "Designing and optimizing the user experience so interfaces, systems and mechanics are clear, intuitive and accessible."],
           h: ["Hago wireframes y prototipos navegables, los pruebo con personas reales y simplifico lo que genera dudas.", "I build wireframes and clickable prototypes, test them with real people and simplify whatever causes doubt."],
-          t: ["Figma", "Miro"] },
+          t: ["Figma", "Miro"],
+          q: ["Rediseña el botón de posponer alarma para que sea imposible pulsarlo «sin querer».", "Redesign the snooze button so it can't be pressed “by accident”."] },
         { n: ["Prototipado y testeo", "Prototyping and testing"], l: 5,
           d: ["Crear prototipos para validar mecánicas, sistemas e ideas, detectar problemas e iterar antes de la implementación final.", "Building prototypes to validate mechanics, systems and ideas, spot problems and iterate before final implementation."],
           h: ["Prototipo lo mínimo para responder una pregunta concreta, observo cómo se juega y ajusto en ciclos cortos.", "I prototype the minimum needed to answer one specific question, watch how it is played and adjust in short cycles."],
-          t: ["Unity", "Unreal", "Construct", "Figma"] },
+          t: ["Unity", "Unreal", "Construct", "Figma"],
+          q: ["Monta una mecánica con tres objetos de tu mesa y pruébala con alguien que no sepa nada.", "Build a mechanic with three objects on your desk and test it on someone who knows nothing."] },
         { n: ["Documentación", "Documentation"], l: 4,
           d: ["Estructurar y mantener la documentación del proyecto: mecánicas, sistemas, niveles y procesos.", "Structuring and maintaining project documentation: mechanics, systems, levels and processes."],
           h: ["Redacto GDD y esquemas vivos, cortos y fáciles de consultar para que todo el equipo vaya a una.", "I write living GDDs and diagrams, short and easy to consult, so the whole team stays aligned."],
-          t: ["Notion", "Miro"] },
+          t: ["Notion", "Miro"],
+          q: ["Documenta en una página cómo funciona una tortilla de patatas, sin ambigüedades.", "Document in one page how a Spanish omelette works, with zero ambiguity."] },
         { n: ["Gamificación", "Gamification"], l: 4,
           d: ["Aplicar principios y mecánicas de diseño de juegos a experiencias que no son juegos para fomentar participación y motivación.", "Applying game design principles and mechanics to non-game experiences to foster participation and motivation."],
           h: ["Identifico el objetivo real de la persona y diseño recompensas y progreso que lo apoyen sin forzarlo.", "I identify the person's real goal and design rewards and progress that support it without forcing it."],
-          t: ["Figma", "Notion"] },
+          t: ["Figma", "Notion"],
+          q: ["Inventa un sistema de puntos para beber agua. Los logros secretos son obligatorios.", "Invent a points system for drinking water. Secret achievements are mandatory."] },
       ],
       tools: [
         ["Unity", IMG + "unity-logo.png"],
@@ -7493,23 +7939,28 @@ function setupFloatingPhysics() {
         { n: ["Fundamentos de IA y ML", "AI and ML fundamentals"], l: 3,
           d: ["Conceptos base de inteligencia artificial y Machine Learning.", "Core concepts of artificial intelligence and Machine Learning."],
           h: ["Los uso para entender qué puede y qué no puede hacer una herramienta antes de integrarla en un proceso.", "I use them to understand what a tool can and cannot do before integrating it into a process."],
-          t: ["ChatGPT", "Claude"] },
+          t: ["ChatGPT", "Claude"],
+          q: ["Explica qué es un modelo de IA a alguien de 8 años sin decir «neurona».", "Explain what an AI model is to an 8-year-old without saying “neuron”."] },
         { n: ["Prompting", "Prompting"], l: 4,
           d: ["Redactar instrucciones precisas para obtener resultados útiles a la primera.", "Writing precise instructions to get useful results first time."],
           h: ["Doy contexto, formato esperado y ejemplos, e itero el prompt igual que itero un prototipo.", "I give context, expected format and examples, and iterate the prompt the way I iterate a prototype."],
-          t: ["ChatGPT", "Claude", "Gemini", "Copilot"] },
+          t: ["ChatGPT", "Claude", "Gemini", "Copilot"],
+          q: ["Escribe un prompt tan claro que hasta tu yo del lunes lo entendería.", "Write a prompt so clear that even your Monday self would understand it."] },
         { n: ["Herramientas de IA", "AI tools"], l: 3,
           d: ["Generar contenido y automatizar tareas repetitivas.", "Generating content and automating repetitive tasks."],
           h: ["Las uso para borradores, ideas y tareas de apoyo; el criterio final y la revisión son siempre míos.", "I use them for drafts, ideas and support tasks; final judgement and review are always mine."],
-          t: ["Copilot", "ChatGPT", "Claude", "Gemini"] },
+          t: ["Copilot", "ChatGPT", "Claude", "Gemini"],
+          q: ["Delega una tarea aburrida a una IA y revisa el resultado como un inspector de aduanas.", "Delegate a boring task to an AI and review the result like a customs inspector."] },
         { n: ["Análisis de datos", "Data analysis"], l: 3,
           d: ["Ordenar e interpretar feedback y datos de pruebas con ayuda de IA.", "Sorting and interpreting feedback and playtest data with AI support."],
           h: ["Agrupo comentarios de testeo por temas y busco patrones, contrastándolos después con lo observado.", "I group playtest comments by theme and look for patterns, then check them against what I observed."],
-          t: ["ChatGPT", "Claude", "Gemini"] },
+          t: ["ChatGPT", "Claude", "Gemini"],
+          q: ["Encuentra un patrón en tus últimas diez compras sin que nadie salga ofendido.", "Find a pattern in your last ten purchases without offending anyone."] },
         { n: ["Selección de herramientas", "Tool selection"], l: 2,
           d: ["Elegir la herramienta que encaja con cada proyecto y necesidad.", "Choosing the tool that fits each project and need."],
           h: ["Comparo opciones según el objetivo, el coste y lo que aportan al flujo de trabajo real.", "I compare options by goal, cost and what they add to the real workflow."],
-          t: ["Copilot", "ChatGPT", "Claude", "Gemini"] },
+          t: ["Copilot", "ChatGPT", "Claude", "Gemini"],
+          q: ["Elige entre dos herramientas con una tabla de pros y contras y defiéndela en 30 segundos.", "Choose between two tools with a pros-and-cons table and defend it in 30 seconds."] },
       ],
       tools: [
         ["Copilot", IMG + "IAs/microsoft-copilot.png"],
@@ -7530,19 +7981,23 @@ function setupFloatingPhysics() {
         { n: ["C# (Unity)", "C# (Unity)"], l: 4,
           d: ["Programar mecánicas, sistemas e interacciones en Unity.", "Programming mechanics, systems and interactions in Unity."],
           h: ["Implemento prototipos jugables de mecánicas y sistemas para probarlos cuanto antes.", "I implement playable prototypes of mechanics and systems to test them as early as possible."],
-          t: ["C#"] },
+          t: ["C#"],
+          q: ["Haz saltar un cubo con cinco líneas de script. Si son seis, repite.", "Make a cube jump with a five-line script. If it takes six, start over."] },
         { n: ["Blueprints (Unreal)", "Blueprints (Unreal)"], l: 3,
           d: ["Lógica de puzles, eventos e interacciones con scripting visual en Unreal Engine.", "Puzzle, event and interaction logic with visual scripting in Unreal Engine."],
           h: ["Monto la lógica de un nivel o puzle sin escribir código para validar el diseño rápidamente.", "I wire up the logic of a level or puzzle without writing code to validate the design quickly."],
-          t: ["Unreal Blueprint"] },
+          t: ["Unreal Blueprint"],
+          q: ["Abre una puerta conectando nodos, sin una sola línea de código y sin llorar.", "Open a door by connecting nodes, with no code at all and no crying."] },
         { n: ["HTML, CSS y JS", "HTML, CSS and JS"], l: 3,
           d: ["Crear páginas web con diseño y funcionalidad.", "Building web pages with design and functionality."],
           h: ["Construyo mi portfolio y pequeñas herramientas interactivas, cuidando la accesibilidad y la claridad.", "I build my portfolio and small interactive tools, taking care of accessibility and clarity."],
-          t: ["HTML", "CSS", "JavaScript"] },
+          t: ["HTML", "CSS", "JavaScript"],
+          q: ["Alinea tres cosas con flexbox sin invocar fuerzas oscuras.", "Align three things with flexbox without summoning dark forces."] },
         { n: ["C++ (aprendiendo)", "C++ (learning)"], l: 1,
           d: ["Lenguaje base de Unreal Engine, en aprendizaje.", "Core language of Unreal Engine, currently learning."],
           h: ["Lo estudio para ampliar mi base técnica y entender mejor cómo funciona un motor por dentro.", "I study it to widen my technical base and better understand how an engine works inside."],
-          t: [] },
+          t: [],
+          q: ["Compila un «Hola, mundo» y celébralo como un lanzamiento en Steam.", "Compile a “Hello, world” and celebrate it like a Steam launch."] },
       ],
       tools: [
         ["C#", IMG + "Programación/c sharp.png"],
@@ -7564,19 +8019,23 @@ function setupFloatingPhysics() {
         { n: ["Pixel art", "Pixel art"], l: 4,
           d: ["Crear sprites y pequeños elementos visuales con una paleta limitada.", "Creating sprites and small visual elements with a limited palette."],
           h: ["Doy aspecto a prototipos con sprites propios para que la idea se entienda de un vistazo.", "I give prototypes a look with my own sprites so the idea is understood at a glance."],
-          t: ["Aseprite", "Photoshop"] },
+          t: ["Aseprite", "Photoshop"],
+          q: ["Dibuja un personaje de 16×16 que exprese «lunes» con solo ocho colores.", "Draw a 16×16 character that expresses “Monday” using only eight colours."] },
         { n: ["Bocetado", "Sketching"], l: 3,
           d: ["Hacer bocetos rápidos para desarrollar y comunicar ideas.", "Making quick sketches to develop and communicate ideas."],
           h: ["Dibujo antes de construir: personajes, pantallas y espacios en pocos trazos.", "I draw before building: characters, screens and spaces in a few strokes."],
-          t: ["Photoshop", "Illustrator"] },
+          t: ["Photoshop", "Illustrator"],
+          q: ["Boceta tu mesa en tres minutos con un monstruo escondido en algún sitio.", "Sketch your desk in three minutes with a monster hiding somewhere."] },
         { n: ["Diseño de mapas", "Map design"], l: 3,
           d: ["Diseñar mapas y niveles sobre cuadrícula.", "Designing grid-based maps and levels."],
           h: ["Planteo el flujo de un nivel en mapa antes de llevarlo al motor.", "I lay out a level's flow on a map before taking it to the engine."],
-          t: ["Aseprite", "Illustrator"] },
+          t: ["Aseprite", "Illustrator"],
+          q: ["Traza tu portal como una mazmorra, con trampa incluida en el ascensor.", "Map your building entrance as a dungeon, with a trap in the elevator."] },
         { n: ["Documentación visual", "Visual documentation"], l: 3,
           d: ["Crear esquemas y dibujos que expliquen mecánicas y sistemas.", "Creating diagrams and drawings that explain mechanics and systems."],
           h: ["Acompaño los documentos con esquemas claros para que se entiendan sin leer páginas.", "I accompany documents with clear diagrams so they can be understood without reading pages."],
-          t: ["Illustrator", "Photoshop"] },
+          t: ["Illustrator", "Photoshop"],
+          q: ["Explica cómo se hace un café con un esquema sin una sola palabra.", "Explain how to make coffee with a diagram and not a single word."] },
       ],
       tools: [
         ["Aseprite", IMG + "Dibujo/Logo_Aseprite.svg.png"],
@@ -7587,7 +8046,7 @@ function setupFloatingPhysics() {
   ];
 
   /* ---------- Estado y utilidades ---------- */
-  const state = { c: 0, s: AREAS.map(() => 0), tool: null, roll: null };
+  const state = { c: 0, s: AREAS.map(() => 0), tool: null, roll: null, quest: null };
   let target = null;
   let rollTimer = 0;
 
@@ -7600,6 +8059,9 @@ function setupFloatingPhysics() {
   const initials = (name) => name.replace(/[^a-z0-9#+]/gi, "").slice(0, 2).toUpperCase();
   const pips = (n) =>
     `<span class="sx2-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+  const quiet = () =>
+    document.documentElement.classList.contains("reduce-motion") ||
+    (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   function toolImg(area, name) {
     const found = area.tools.find((t) => t[0] === name);
@@ -7631,6 +8093,44 @@ function setupFloatingPhysics() {
     return `<ol class="sx2-steps">${u.steps.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join("")}</ol>`;
   }
 
+  /* Misión secundaria: franja compacta, siempre opcional */
+  function questHTML() {
+    const u = U();
+    const q = state.quest;
+    if (!q) {
+      return `<span class="sx2-quest-intro">${esc(u.questIntro)}</span>
+        <button type="button" class="sx2-quest-btn" data-sx-quest>${D20}<span>${esc(u.questBtn)}</span></button>`;
+    }
+    const area = AREAS[q.c];
+    const sk = area.skills[q.s];
+    return `<p class="sx2-quest-text" style="--c:${area.color}">
+          <b>${esc(u.questLabel)} · ${esc(tx(sk.n))}</b>
+          <span>${esc(u.questYour)}${esc(tx(sk.q))}</span>
+        </p>
+        <button type="button" class="sx2-quest-btn" data-sx-quest>${D20}<span>${esc(u.questAgain)}</span></button>`;
+  }
+
+  function paintQuest(animate) {
+    const box = target && target.querySelector("[data-sx-questbox]");
+    if (!box) return;
+    box.innerHTML = questHTML();
+    if (animate && !quiet()) {
+      box.classList.remove("is-in");
+      void box.offsetWidth;
+      box.classList.add("is-in");
+    }
+  }
+
+  function newQuest() {
+    const all = [];
+    AREAS.forEach((a, c) => a.skills.forEach((_, s) => all.push({ c, s })));
+    const pool = all.filter((e) => !(state.quest && state.quest.c === e.c && state.quest.s === e.s));
+    state.quest = pool[Math.floor(Math.random() * pool.length)];
+    window.pmmSound?.play?.("select");
+    go(state.quest.c, { skill: state.quest.s });
+    paintQuest(true);
+  }
+
   function tabsHTML(u) {
     return AREAS.map((area, i) => {
       const on = i === state.c;
@@ -7654,12 +8154,26 @@ function setupFloatingPhysics() {
     }).join("");
   }
 
+  /* Veredicto: depende del total; 1 y 20 naturales tienen frase y título propios. */
   function rollOutHTML(r, sk) {
     const u = U();
     const total = r.nat + sk.l;
-    const cls = r.nat === 20 ? " is-crit" : r.nat === 1 ? " is-fumble" : "";
-    const tag = r.nat === 20 ? `<em class="sx2-roll-tag">${esc(u.crit)}</em>` : r.nat === 1 ? `<em class="sx2-roll-tag">${esc(u.fumble)}</em>` : "";
-    return `<span class="sx2-roll-eq${cls}">d20 <b>${r.nat}</b> + ${sk.l} = <strong>${total}</strong></span>${tag}`;
+    const V = u.verdicts;
+    const pickLine = (list) => list[r.k % list.length];
+    let cls = "", tag = "", line = "", title = "";
+    if (r.nat === 20) {
+      cls = " is-crit";
+      tag = `<em class="sx2-roll-tag">${esc(u.crit)}</em>`;
+      line = pickLine(V.crit);
+      title = `<strong class="sx2-title">★ ${esc(V.titles[r.k % V.titles.length])} ★</strong>`;
+    } else if (r.nat === 1) {
+      cls = " is-fumble";
+      tag = `<em class="sx2-roll-tag">${esc(u.fumble)}</em>`;
+      line = pickLine(V.fumble);
+    } else {
+      line = pickLine(total >= 14 ? V.high : total >= 8 ? V.mid : V.low);
+    }
+    return `<span class="sx2-roll-eq${cls}">d20 <b>${r.nat}</b> + ${sk.l} = <strong>${total}</strong></span>${tag}${title}<span class="sx2-verdict">${esc(line)}</span>`;
   }
 
   function rollHTML(ci, si) {
@@ -7667,8 +8181,34 @@ function setupFloatingPhysics() {
     const r = state.roll && state.roll.c === ci && state.roll.s === si ? state.roll : null;
     return `<div class="sx2-roll">
           <button type="button" class="sx2-roll-btn" data-sx-roll title="${esc(u.rollTip)}">${D20}<span>${esc(u.roll)}</span></button>
-          <p class="sx2-roll-out">${r ? rollOutHTML(r, AREAS[ci].skills[si]) : ""}</p>
+          <p class="sx2-roll-out" aria-live="polite">${r ? rollOutHTML(r, AREAS[ci].skills[si]) : ""}</p>
         </div>`;
+  }
+
+  /* Efecto de crítico / pifia: sacudida o destello con chispas, sin mover la página. */
+  function rollFx(panel, nat) {
+    if (nat !== 20 && nat !== 1) return;
+    const cls = nat === 20 ? "is-crit-fx" : "is-fumble-fx";
+    panel.querySelectorAll(".sx2-detail").forEach((detail) => {
+      detail.classList.remove("is-crit-fx", "is-fumble-fx");
+      void detail.offsetWidth;
+      detail.classList.add(cls);
+      setTimeout(() => detail.classList.remove(cls), 1500);
+      if (nat === 20 && !quiet()) {
+        const host = detail.querySelector(".sx2-roll");
+        if (!host) return;
+        for (let i = 0; i < 14; i += 1) {
+          const spark = document.createElement("i");
+          spark.className = "sx2-spark";
+          const ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+          const dist = 40 + Math.random() * 50;
+          spark.style.setProperty("--dx", `${Math.cos(ang) * dist}px`);
+          spark.style.setProperty("--dy", `${Math.sin(ang) * dist}px`);
+          host.appendChild(spark);
+          setTimeout(() => spark.remove(), 900);
+        }
+      }
+    });
   }
 
   /* Tirada opcional dentro de la ficha: no abre nada ni mueve la página. */
@@ -7680,7 +8220,6 @@ function setupFloatingPhysics() {
     const panel = target.querySelector(".sx2-panel");
     if (!panel) return;
     const outs = panel.querySelectorAll(".sx2-roll-out");
-    const quiet = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.pmmSound?.play?.("select");
     panel.querySelectorAll(".sx2-d20").forEach((icon) => {
       icon.classList.remove("is-rolling");
@@ -7689,10 +8228,11 @@ function setupFloatingPhysics() {
     });
     clearInterval(rollTimer);
     const settle = () => {
-      state.roll = { c: ci, s: si, nat };
+      state.roll = { c: ci, s: si, nat, k: Math.floor(Math.random() * 1000) };
       outs.forEach((out) => { out.innerHTML = rollOutHTML(state.roll, sk); });
+      rollFx(panel, nat);
     };
-    if (quiet) return settle();
+    if (quiet()) return settle();
     let n = 0;
     rollTimer = setInterval(() => {
       n += 1;
@@ -7840,6 +8380,7 @@ function setupFloatingPhysics() {
     target.dataset.sx2Bound = "1";
 
     target.addEventListener("click", (event) => {
+      if (event.target.closest("[data-sx-quest]")) return newQuest();
       if (event.target.closest("[data-sx-roll]")) return doRoll();
 
       const tab = event.target.closest("[data-sx-tab]");
@@ -7913,10 +8454,12 @@ function setupFloatingPhysics() {
     target.innerHTML = `
       <div class="sx2">
         ${stepsHTML(u)}
+        <div class="sx2-quest" data-sx-questbox></div>
         <div class="sx2-tabs" role="tablist" aria-label="${esc(u.tabs)}">${tabsHTML(u)}</div>
         <section class="sx2-panel" id="sx2-panel" role="tabpanel"></section>
       </div>`;
     fixImages(target);
+    paintQuest(false);
     paintPanel(true);
     bind();
   }
@@ -8284,4 +8827,167 @@ function setupFloatingPhysics() {
     else if (node.classList.contains("pmm-toast") && /🏆\s*(Trofeo|Trophy):/.test(node.textContent)) play("trophy");
     else if (node.classList.contains("rpg-trans")) watchTransition(node);
   })));
+})();/* ==========================================================================
+   Accesibilidad · apoyo integrado para movimiento reducido
+   Integrado en main.js. Responde a html.reduce-motion y al evento
+   pmm:reduce-motion que emiten los controles del panel compartido.
+   ========================================================================== */
+(() => {
+  "use strict";
+
+  const html = document.documentElement;
+  const isReduced = () => html.classList.contains("reduce-motion");
+  const isCalm = () => html.classList.contains("modo-calma");
+
+  /* ---------- 1. Vídeos con autoplay: se pausan (el póster queda como imagen fija) ---------- */
+  const syncVideos = () => {
+    document.querySelectorAll("video").forEach((video) => {
+      if (isReduced()) {
+        if (!video.paused && !video.dataset.rmPaused) {
+          video.dataset.rmPaused = "1";
+          video.pause();
+        }
+      } else if (video.dataset.rmPaused) {
+        delete video.dataset.rmPaused;
+        const playing = video.play();
+        if (playing && playing.catch) playing.catch(() => {});
+      }
+    });
+  };
+
+  let videoFrame = 0;
+  const scheduleVideos = () => {
+    if (!isReduced() || videoFrame) return;
+    videoFrame = requestAnimationFrame(() => {
+      videoFrame = 0;
+      syncVideos();
+    });
+  };
+  // Las tarjetas y fichas se renderizan por JS (también al cambiar de idioma).
+  if (document.body) {
+    new MutationObserver(scheduleVideos).observe(document.body, { childList: true, subtree: true });
+  }
+
+  /* ---------- 2. Física de la portada: arranca congelada, sin quitar el juego ---------- */
+  let autoFrozen = false;
+  const syncPhysics = () => {
+    const button = document.getElementById("physics-freeze-btn");
+    const container = document.getElementById("floating-physics-container");
+    if (!button || !container || isCalm() || container.classList.contains("is-arcade-active")) return;
+    const frozen = button.classList.contains("is-frozen");
+    if (isReduced() && !frozen) {
+      button.click(); // congela y ordena las piezas en columna
+      autoFrozen = true;
+    } else if (!isReduced() && frozen && autoFrozen) {
+      button.click(); // solo reanuda si la había congelado este script
+      autoFrozen = false;
+    } else if (!isReduced()) {
+      autoFrozen = false;
+    }
+  };
+
+  /* ---------- 3. Confeti: sin caída, aparece en pantalla y se desvanece ---------- */
+  if (document.body) {
+    new MutationObserver((records) => {
+      if (!isReduced()) return;
+      records.forEach((record) =>
+        record.addedNodes.forEach((node) => {
+          if (node.classList && node.classList.contains("pmm-conf")) {
+            node.style.top = `${8 + Math.random() * 60}vh`;
+          }
+        }),
+      );
+    }).observe(document.body, { childList: true });
+  }
+
+  /* ---------- 4. Mascotas: quietas (logo, tarjetas de enfoque y peón del mapa) ---------- */
+  const syncMascots = () => {
+    try {
+      const brand = document.querySelector(".brand-character");
+      if (brand && typeof currentMascot !== "undefined" && isReduced()) brand.src = currentMascot.still;
+      if (typeof syncFocusMascots === "function") syncFocusMascots();
+    } catch {
+      /* la mascota sigue funcionando aunque falle el refresco */
+    }
+    window.dispatchEvent(new CustomEvent("pmm:mascot-changed")); // el mapa de experiencia reevalúa el peón
+  };
+
+  /* ---------- Arranque y cambios en caliente ---------- */
+  const apply = () => {
+    syncVideos();
+    syncPhysics();
+    syncMascots();
+  };
+
+  document.addEventListener("pmm:reduce-motion", apply);
+  document.addEventListener("pmm:calm", (event) => {
+    if (event.detail && event.detail.on) autoFrozen = false;
+    else apply(); // al salir del modo calma, vuelve a aplicar la preferencia manual
+  });
+
+  const init = () => {
+    // main.js monta la física en DOMContentLoaded; este listener se registra después y corre después.
+    apply();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  window.addEventListener("load", syncVideos);
 })();
+
+/* AJUSTES DE ACCESIBILIDAD · preferencias manuales compartidas entre páginas.
+   Las clases se aplican temprano desde el <head>; aquí se sincronizan los controles
+   y se notifica al módulo de movimiento reducido para pausar lo que corresponda. */
+(() => {
+  "use strict";
+  const html = document.documentElement;
+  const settings = {
+    "reduce-motion": { className: "reduce-motion", storageKey: "pmm-reduce-motion" },
+    "high-contrast": { className: "high-contrast", storageKey: "pmm-high-contrast" },
+    "crt-enabled": { className: "crt-enabled", storageKey: "pmm-crt-enabled" },
+  };
+  const controls = [...document.querySelectorAll("[data-access-setting]")];
+  if (!controls.length) return;
+
+  const sync = () => controls.forEach((control) => {
+    const setting = settings[control.dataset.accessSetting];
+    if (setting) control.setAttribute("aria-pressed", String(html.classList.contains(setting.className)));
+  });
+
+  controls.forEach((control) => {
+    const name = control.dataset.accessSetting;
+    const setting = settings[name];
+    if (!setting) return;
+    control.addEventListener("click", () => {
+      const enabled = !html.classList.contains(setting.className);
+      html.classList.toggle(setting.className, enabled);
+      try { localStorage.setItem(setting.storageKey, enabled ? "1" : "0"); } catch (e) {}
+      sync();
+      if (name === "reduce-motion") {
+        document.dispatchEvent(new CustomEvent("pmm:reduce-motion", { detail: { on: enabled } }));
+      }
+    });
+  });
+
+  sync();
+})();
+
+/* RESTABLECIMIENTO GLOBAL · conserva las preferencias de interfaz del visitante. */
+window.pmmResetProgress = () => {
+  const english = document.documentElement.lang === "en";
+  const confirmed = window.confirm(english
+    ? "Deletes coins, trophies, purchased cursors and records. This action cannot be undone."
+    : "Borra monedas, trofeos, punteros comprados y récords. Esta acción no se puede deshacer.");
+  if (!confirmed) return false;
+
+  const keys = [
+    "pmm:coins", "pmm:trophies", "pmm:claimed", "pmm:cur_owned", "pmm:cur_eq",
+    "pmm:pokes", "pmm:physics_record_beats", "pmm:physics_tracked_best",
+    "pmm:played", "pmm:bricks_broken", "pmm:star_bursts", "physics_arcade_highscore",
+  ];
+  keys.forEach((key) => {
+    try { localStorage.removeItem(key); } catch (e) { /* almacenamiento bloqueado */ }
+  });
+  try { sessionStorage.removeItem("pmm:session:experience-flags"); } catch (e) { /* almacenamiento bloqueado */ }
+  window.dispatchEvent(new Event("pmm:progress-reset"));
+  return true;
+};

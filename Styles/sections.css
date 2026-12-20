@@ -12110,3 +12110,341 @@ html[lang="en"] #documents .dx-archive::after {
 .pmm-skin[data-tier="4"]:hover .pmm-skin-prev { filter:drop-shadow(0 0 13px rgba(124,199,255,.8)); }
 @media (max-width:420px) { .pmm-skins { grid-template-columns:1fr 1fr; gap:7px; } .pmm-skin { min-height:136px; padding-inline:5px; } .pmm-skin-copy b { font-size:.61rem; } }
 @media (prefers-reduced-motion:reduce) { .pmm-skin,.pmm-skin:hover,.pmm-skin:focus-visible { transition:none; transform:none; } }
+
+
+/* ============================================================================
+   PROYECTOS · sala de cartuchos
+   Mismo lenguaje que "Sobre mí": tinta azul noche, halos coral y lima y líneas
+   CRT. Sin iconos: las referencias son de textura.
+   · Juego de mesa: suelo de tablero (damero de casillas de 56px) que se
+     desvanece hacia los bordes.
+   · 8 bits: luces "por bandas" (pocos tonos, saltos duros como en una paleta
+     limitada) y un horizonte escalonado en el borde inferior.
+   Se fijan tamaño, repetición y posición de cada capa porque otra regla anterior
+   (rejilla de 46px) se aplicaba a estos degradados y los repetía en mosaico.
+   ============================================================================ */
+#projects.projects-section {
+  position: relative;
+  isolation: isolate;
+  background-color: #0b1219;
+  background-image:
+    radial-gradient(110% 70% at 4% 0%, rgba(255, 107, 74, 0.11), transparent 56%),
+    radial-gradient(90% 70% at 100% 100%, rgba(184, 217, 107, 0.08), transparent 58%),
+    linear-gradient(180deg, #0b1219 0%, #0d151d 52%, #0a1016 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(247, 243, 236, 0.08),
+    inset 0 -1px 0 rgba(247, 243, 236, 0.08),
+    inset 0 0 180px rgba(0, 0, 0, 0.38);
+}
+
+/* Capa 1 · tablero: damero de casillas + líneas CRT, desvanecidos hacia los bordes */
+#projects.projects-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px),
+    repeating-conic-gradient(rgba(247, 243, 236, 0.034) 0 25%, transparent 0 50%) 0 0 / 112px 112px;
+  -webkit-mask-image: radial-gradient(85% 75% at 50% 46%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(85% 75% at 50% 46%, #000 25%, transparent 80%);
+}
+
+/* Capa 2 · luz: línea de acento, halo central por bandas y horizonte escalonado */
+#projects.projects-section::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 107, 74, 0.45) 18%, rgba(184, 217, 107, 0.3) 62%, transparent) 0 0 / 100% 1px no-repeat,
+    radial-gradient(ellipse 54% 40% at 50% 50%,
+      rgba(255, 107, 74, 0.05) 0 28%,
+      rgba(255, 107, 74, 0.036) 28% 52%,
+      rgba(255, 107, 74, 0.02) 52% 76%,
+      transparent 76%) 0 0 / 100% 100% no-repeat,
+    linear-gradient(0deg,
+      rgba(255, 107, 74, 0.075) 0 6px,
+      rgba(255, 107, 74, 0.052) 6px 14px,
+      rgba(255, 107, 74, 0.032) 14px 26px,
+      rgba(255, 107, 74, 0.016) 26px 42px,
+      transparent 42px) 0 100% / 100% 42px no-repeat;
+  animation: pj-breathe 14s ease-in-out infinite alternate;
+}
+
+@keyframes pj-breathe {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+#projects.projects-section .section-heading,
+#projects.projects-section .crt-shelf {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 700px) {
+  #projects.projects-section {
+    background-image:
+      radial-gradient(120% 50% at 0% 0%, rgba(255, 107, 74, 0.1), transparent 60%),
+      radial-gradient(110% 40% at 100% 100%, rgba(184, 217, 107, 0.07), transparent 60%),
+      linear-gradient(180deg, #0b1219 0%, #0d151d 52%, #0a1016 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(247, 243, 236, 0.08),
+      inset 0 -1px 0 rgba(247, 243, 236, 0.08),
+      inset 0 0 90px rgba(0, 0, 0, 0.32);
+  }
+  #projects.projects-section::before {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px),
+      repeating-conic-gradient(rgba(247, 243, 236, 0.028) 0 25%, transparent 0 50%) 0 0 / 80px 80px;
+  }
+  #projects.projects-section::after {
+    background:
+      linear-gradient(90deg, transparent, rgba(255, 107, 74, 0.45) 18%, rgba(184, 217, 107, 0.3) 62%, transparent) 0 0 / 100% 1px no-repeat,
+      radial-gradient(ellipse 90% 30% at 50% 44%,
+        rgba(255, 107, 74, 0.045) 0 30%,
+        rgba(255, 107, 74, 0.03) 30% 58%,
+        rgba(255, 107, 74, 0.016) 58% 80%,
+        transparent 80%) 0 0 / 100% 100% no-repeat,
+      linear-gradient(0deg,
+        rgba(255, 107, 74, 0.065) 0 5px,
+        rgba(255, 107, 74, 0.045) 5px 11px,
+        rgba(255, 107, 74, 0.026) 11px 20px,
+        transparent 20px) 0 100% / 100% 20px no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #projects.projects-section::after { animation: none; }
+}
+html.modo-calma #projects.projects-section::after { animation: none; }
+
+
+/* ==========================================================================
+   AJUSTES · botón de la cabecera (a la derecha de "Contacto")
+   Panel desplegable con: modo sin distracciones, silencio y volumen.
+   El botón #calm-toggle vive dentro del panel; se refuerza la especificidad
+   para ganarle a las reglas de overrides.css (que carga después).
+   ========================================================================== */
+.settings-menu {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+}
+.settings-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(247, 243, 236, 0.04);
+  color: var(--paper);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+.settings-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.settings-toggle:hover,
+.settings-toggle[aria-expanded="true"] {
+  border-color: var(--coral);
+  background: rgba(247, 243, 236, 0.08);
+}
+.settings-toggle[aria-expanded="true"] svg { transform: rotate(60deg); }
+.settings-toggle:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+/* Punto de aviso: el modo sin distracciones está activo */
+html.modo-calma .settings-toggle::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 12px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  animation: settings-pop 160ms ease-out;
+}
+.settings-panel[hidden] { display: none; }
+@keyframes settings-pop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font: 500 0.6rem var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.settings-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+.settings-head:not(:first-child) { margin-top: 2px; }
+
+/* Botón sin distracciones dentro del panel: ancho completo y texto siempre visible */
+.topbar .settings-panel .calm-toggle {
+  order: 0;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 10px 12px;
+  justify-content: flex-start;
+  border-radius: 6px;
+  white-space: normal;
+  text-align: left;
+}
+.topbar .settings-panel .calm-toggle-text { display: inline; }
+
+.settings-audio {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 3.4ch;
+  align-items: center;
+  gap: 12px;
+}
+.settings-mute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--paper);
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.settings-mute svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-mute .vol-x { display: none; }
+.settings-mute:hover { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); }
+.settings-mute:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.settings-mute[aria-pressed="true"] {
+  border-color: var(--coral);
+  background: rgba(255, 107, 74, 0.1);
+  color: var(--coral);
+}
+.settings-mute[aria-pressed="true"] .vol-wave { display: none; }
+.settings-mute[aria-pressed="true"] .vol-x { display: block; }
+
+.settings-vol-out {
+  color: var(--paper);
+  font: 500 0.66rem var(--mono);
+  letter-spacing: 0.02em;
+  text-align: right;
+}
+.settings-panel.is-muted .settings-vol { opacity: 0.45; }
+.settings-panel.is-muted .settings-vol-out { color: var(--muted); }
+
+/* Deslizador de volumen: pista y tirador cuadrados, en la línea 8 bits del sitio */
+.settings-vol {
+  --fill: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 180ms ease;
+}
+.settings-vol:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.settings-vol::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--coral) var(--fill), rgba(247, 243, 236, 0.16) var(--fill));
+}
+.settings-vol::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border: 2px solid var(--coral);
+  border-radius: 0;
+  background: var(--paper);
+}
+.settings-vol::-moz-range-track {
+  height: 6px;
+  border-radius: 0;
+  background: rgba(247, 243, 236, 0.16);
+}
+.settings-vol::-moz-range-progress {
+  height: 6px;
+  border-radius: 0;
+  background: var(--coral);
+}
+.settings-vol::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--coral);
+  border-radius: 0;
+  background: var(--paper);
+}
+
+/* Tablet y móvil: el botón queda entre el idioma y el menú ☰ */
+@media (max-width: 1350px) {
+  .settings-menu { order: 2; margin-right: 10px; }
+}
+@media (max-width: 800px) {
+  .settings-menu { position: static; }
+  .settings-panel { top: calc(100% + 8px); right: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel { animation: none; }
+  .settings-toggle svg { transition: none; }
+}
